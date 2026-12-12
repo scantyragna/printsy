@@ -1,0 +1,48 @@
+{
+  "name": "printdesk-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows desktop companion for PrintDesk local printer access",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "desktop": "electron .",
+    "desktop:package": "node desktop/build-icon.cjs && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.6.2",
+    "electron-builder": "26.18.1"
+  },
+  "dependencies": {
+    "pdf-to-printer": "^5.8.1"
+  },
+  "build": {
+    "appId": "com.printdesk.desktop",
+    "productName": "PrintDesk",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**/*",
+      "index.html",
+      "chat.html",
+      "*.js",
+      "style.css",
+      "manifest.webmanifest",
+      "icon.svg",
+      "bot.svg",
+      "icon.ico",
+      "icon-192.png",
+      "icon-512.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
