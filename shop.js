@@ -21,7 +21,7 @@ function loadQRCode() {
 }
 
 function login() {
-  $('main').className = 'auth-page';
+  $('main').className = 'auth-page auth-wide';
   let mode = 'login';
   const heading = el('h2', {}, '');
   const identifier = el('input', { type: 'text', placeholder: 'Email or username', autocomplete: 'username', required: true });
@@ -112,7 +112,15 @@ function login() {
     render();
   };
   render();
-  show(form);
+  const intro = el('section', { className: 'auth-intro' },
+    el('span', { className: 'eyebrow' }, 'PRINTDESK · SHOP PORTAL'),
+    el('h1', {}, 'Your print shop, in sync.'),
+    el('p', {}, 'One calm workspace for incoming orders, connected printers, and pickup-ready jobs.'),
+    el('div', { className: 'auth-benefits' },
+      el('div', {}, el('span', { className: 'benefit-index' }, '01'), el('span', {}, 'See every order at a glance')),
+      el('div', {}, el('span', { className: 'benefit-index' }, '02'), el('span', {}, 'Choose the printer when you approve')),
+      el('div', {}, el('span', { className: 'benefit-index' }, '03'), el('span', {}, 'Keep customers updated'))));
+  show(el('div', { className: 'auth-layout' }, intro, form));
 }
 function createShop() {
   $('main').className = 'auth-page';
@@ -215,16 +223,29 @@ function card(o, onRender = () => {}) {
   const canApprove = o.status === 'Received';
   const isWordFile = /\.docx?$/i.test(o.file_path);
   const desktopAgent = Boolean(window.printDeskAgent && window.printDeskAgent.isDesktop);
+  const statusClass = {
+    'Received': 'review',
+    'Approved': 'working',
+    'Printing': 'working',
+    'Sent to printer': 'printed',
+    'Manual print required': 'printed',
+    'Ready for pickup': 'ready',
+    'Declined': 'declined'
+  }[o.status] || 'review';
   const finish = async status => {
     await updateOrder({ status });
     const { error } = await db.storage.from('files').remove([o.file_path]);
     if (error) throw error;
   };
   const feedback = el('p', { className: 'order-feedback', 'aria-live': 'polite' });
-  const orderInfo = el('div', { className: 'order-file' }, `${o.file_name} · ${o.status}`);
+  const extension = (o.file_name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
+  const orderInfo = el('div', { className: 'order-file-name' }, o.file_name);
   const box = el('div', { className: 'card order-card' },
-    el('b', {}, `${o.customer_name} · ${o.phone}`),
-    orderInfo,
+    el('div', { className: 'order-card-heading' },
+      el('span', { className: 'file-type-mark', 'aria-hidden': 'true' }, extension),
+      el('div', { className: 'order-card-title' }, orderInfo,
+        el('span', { className: 'order-customer' }, `${o.customer_name} · ${o.phone}`)),
+      el('span', { className: `status-pill status-${statusClass}` }, o.status)),
     el('div', { className: 'order-printer' }, `Printer: ${o.printer_name || 'Choose a printer before approving'}`),
     ...o.answers.map(a => el('div', { className: 'msg me' }, `${a.q} ${a.a}`)),
     ...(o.status === 'Approved' ? [el('p', { className: 'order-feedback' }, 'Approved. Waiting for the shop computer to send this job to the printer.')] : []),
@@ -369,9 +390,77 @@ function dashboard() {
   const customerQr = el('div', { className: 'qr-code', id: 'customer-qr' });
   const ownerQr = el('div', { className: 'qr-code', id: 'owner-qr' });
   const questions = el('textarea', { rows: 6, value: toText(shop.questions) });
+  const ordersById = new Map();
   const list = el('div', { className: 'orders-list' });
-  const status = el('p', { className: 'orders-status', 'aria-live': 'polite' }, 'Loading recent orders…');
+  const status = el('p', { className: 'orders-status', 'aria-live': 'polite' }, 'Loading your order queue…');
   const empty = el('div', { className: 'card empty-state' }, 'New customer orders will appear here.');
+  const searchOrders = el('input', {
+    type: 'search',
+    className: 'order-search',
+    placeholder: 'Search name, file, or phone',
+    'aria-label': 'Search orders by customer, file, or phone'
+  });
+  const orderFilter = el('select', { className: 'order-filter', 'aria-label': 'Filter orders by status' },
+    el('option', { value: 'all' }, 'All orders'),
+    el('option', { value: 'review' }, 'Needs review'),
+    el('option', { value: 'working' }, 'In progress'),
+    el('option', { value: 'pickup' }, 'Ready for pickup'),
+    el('option', { value: 'closed' }, 'Closed'));
+  const metrics = {
+    review: el('strong', {}, '0'),
+    working: el('strong', {}, '0'),
+    pickup: el('strong', {}, '0')
+  };
+  const metricCard = (key, label, note) => el('article', { className: `metric-card metric-${key}` },
+    el('span', { className: 'metric-label' }, label),
+    metrics[key],
+    el('span', { className: 'metric-note' }, note));
+  const metricGrid = el('section', { className: 'metric-grid', 'aria-label': 'Order overview' },
+    metricCard('review', 'Needs review', 'Waiting for your approval'),
+    metricCard('working', 'In progress', 'Approved or printing now'),
+    metricCard('pickup', 'Ready for pickup', 'Finished orders'));
+  const refreshOrderView = () => {
+    const query = searchOrders.value.trim().toLowerCase();
+    const filter = orderFilter.value;
+    let visible = 0;
+    let reviewCount = 0;
+    let workingCount = 0;
+    let pickupCount = 0;
+    ordersById.forEach(entry => {
+      const order = entry.order;
+      if (order.status === 'Received') reviewCount += 1;
+      if (['Approved', 'Printing'].includes(order.status)) workingCount += 1;
+      if (order.status === 'Ready for pickup') pickupCount += 1;
+      const category = order.status === 'Received' ? 'review'
+        : ['Approved', 'Printing'].includes(order.status) ? 'working'
+          : order.status === 'Ready for pickup' ? 'pickup'
+            : ['Declined', 'Sent to printer', 'Manual print required'].includes(order.status) ? 'closed' : 'other';
+      const matchesQuery = !query
+        || [order.customer_name, order.phone, order.file_name, order.printer_name]
+          .some(value => typeof value === 'string' && value.toLowerCase().includes(query));
+      const matchesFilter = filter === 'all' || filter === category;
+      entry.element.hidden = !matchesQuery || !matchesFilter;
+      if (!entry.element.hidden) visible += 1;
+    });
+    metrics.review.textContent = String(reviewCount);
+    metrics.working.textContent = String(workingCount);
+    metrics.pickup.textContent = String(pickupCount);
+    status.textContent = ordersById.size
+      ? `Showing ${visible} of ${ordersById.size} recent orders · refreshes automatically`
+      : 'Your order queue refreshes automatically.';
+    empty.hidden = ordersById.size > 0 && visible > 0;
+    empty.textContent = ordersById.size
+      ? 'No orders match these filters. Try a different search or status.'
+      : 'Your queue is clear. New customer orders will appear here.';
+  };
+  searchOrders.addEventListener('input', refreshOrderView);
+  orderFilter.addEventListener('change', refreshOrderView);
+  const orderToolbar = el('div', { className: 'order-toolbar' }, searchOrders, orderFilter);
+  const ordersSection = el('section', { className: 'orders-section' },
+    el('div', { className: 'orders-header' },
+      el('div', {}, el('span', { className: 'eyebrow' }, 'LIVE QUEUE'), el('h2', {}, 'Orders')),
+      el('span', { className: 'queue-live' }, el('span', { 'aria-hidden': 'true' }), 'Live')),
+    orderToolbar, status, empty, list);
   const printerStatus = el('p', { className: 'printer-status', 'aria-live': 'polite' });
   const printerList = el('div', { className: 'printer-list' });
   let syncingPrinters = false;
@@ -427,15 +516,28 @@ function dashboard() {
       : 'The Windows desktop app is offline. Customers cannot submit orders until it reconnects.';
     printerStatus.classList.toggle('offline', !fresh);
   }
-  list.append(status, empty);
+  const dashboardHero = el('section', { className: 'dashboard-hero' },
+    el('div', { className: 'dashboard-hero-copy' },
+      el('span', { className: 'hero-kicker' }, 'YOUR SHOP, IN MOTION'),
+      el('h1', {}, `Good to see you, ${shop.name}.`),
+      el('p', {}, 'Stay on top of incoming files, pick the right printer, and keep every job moving.'),
+      el('a', { className: 'hero-action', href: '#orders' }, 'View order queue', el('span', { 'aria-hidden': 'true' }, '↘'))),
+    el('div', { className: 'hero-paper-stack', 'aria-hidden': 'true' },
+      el('span', { className: 'paper-sheet paper-sheet-back' }),
+      el('span', { className: 'paper-sheet paper-sheet-mid' }),
+      el('span', { className: 'paper-sheet paper-sheet-front' }, el('i'), el('i'), el('i'))));
   const printerCard = el('section', { className: 'card printer-card' },
     el('div', { className: 'section-heading' },
       el('div', {}, el('span', { className: 'eyebrow' }, 'LOCAL PRINTING'), el('h2', {}, 'Available printers')),
       el('span', { className: 'printer-pulse', 'aria-hidden': 'true' })),
     printerStatus, printerList,
     el('p', { className: 'printer-help' }, 'Choose the printer for each order when you approve it. The shop computer sends approved jobs to that printer.'));
+  ordersSection.id = 'orders';
   show(
+    dashboardHero,
+    metricGrid,
     printerCard,
+    ordersSection,
     el('section', { className: 'card qr-access' },
       el('div', { className: 'section-heading' },
         el('div', {}, el('span', { className: 'eyebrow' }, 'QUICK ACCESS'), el('h2', {}, 'Scan to open PrintDesk'))),
@@ -506,13 +608,13 @@ function dashboard() {
       document.querySelectorAll('.qr-panel button').forEach(button => button.remove());
     });
   }
-  const ordersById = new Map();
   const onOrderRender = (order, element) => {
     const existing = ordersById.get(order.id);
     if (!existing) return;
     existing.element = element;
     existing.status = order.status;
     existing.printerName = order.printer_name;
+    refreshOrderView();
   };
   if (!desktopAgent) {
     const refreshRemotePrinters = async () => {
@@ -541,6 +643,7 @@ function dashboard() {
             existing.element.replaceWith(orderCard);
             existing.element = orderCard;
           });
+          refreshOrderView();
         }
       } catch (error) {
         console.error('Could not refresh the owner PWA printer list:', error);
@@ -569,7 +672,6 @@ function dashboard() {
             status: o.status,
             printerName: o.printer_name
           });
-          empty.hidden = true;
           list.append(orderCard);
         } else if (existing.status !== o.status || existing.printerName !== o.printer_name) {
           Object.assign(existing.order, o);
@@ -580,8 +682,7 @@ function dashboard() {
           existing.printerName = o.printer_name;
         }
       });
-      status.textContent = 'Orders refresh automatically.';
-      empty.hidden = ordersById.size > 0;
+      refreshOrderView();
     } catch (error) {
       console.error('Could not refresh PrintDesk orders:', error);
       status.textContent = 'Orders could not refresh. Check your connection and try again.';
