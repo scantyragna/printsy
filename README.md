@@ -4,7 +4,7 @@ PrintDesk has customer and shop-owner PWAs plus a Windows desktop companion. Cus
 
 ## Put it online
 1. Supabase: create a project.
-2. Authentication settings: turn ON "Allow anonymous sign-ins". To allow shop-owner accounts to sign in immediately, turn OFF email confirmations in Authentication > Providers > Email.
+2. Authentication settings: enable anonymous sign-ins under Authentication > Sign In / Providers > Anonymous; customer ordering requires this secure guest session. To allow shop-owner accounts to sign in immediately, turn OFF email confirmations in Authentication > Providers > Email.
 3. Put your project URL and anon/publishable key in config.js.
 4. For a new project, run `schema.sql` in the SQL Editor. For an existing project, run `printer_setup.sql` to add printer support. Run `username_auth.sql` once to enable username sign-in.
 5. Deploy the Supabase Edge Function in supabase/functions/username-login. Install the Supabase CLI, run `supabase login`, link the project with `supabase link --project-ref YOUR_PROJECT_REF`, then run `supabase functions deploy username-login`. Supabase provides the function with its project URL and API keys.

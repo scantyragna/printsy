@@ -275,6 +275,9 @@ async function order(name, phone) {
     if (!session || !session.user || !session.user.id) throw new Error('Customer session did not include a user.');
   } catch (error) {
     console.error('Could not start a PrintDesk customer session:', error);
+    if (/anonymous.*(?:disabled|not enabled)|(?:disabled|not enabled).*anonymous/i.test(error.message || '')) {
+      return say('Guest ordering is turned off for this PrintDesk project. The project admin must enable anonymous sign-ins in Supabase under Authentication → Sign In / Providers → Anonymous, then refresh this page.');
+    }
     return say('Could not start a secure session. Check your connection and refresh the page.');
   }
   me = session.user.id;
