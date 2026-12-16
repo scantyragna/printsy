@@ -121,6 +121,7 @@ ipcMain.handle('printers:list', async event => {
       name: printer.name,
       displayName: printer.displayName || printer.name,
       isDefault: Boolean(printer.isDefault),
+      status,
       available: Number.isFinite(status) && (status & blockedPrinterStatus) === 0
     };
   }).filter(printer => printer.name);

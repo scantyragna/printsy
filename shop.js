@@ -488,6 +488,9 @@ function dashboard() {
       const printers = await window.printDeskAgent.getPrinters();
       const available = printers.filter(printer => printer.available);
       const names = [...new Set(available.map(printer => printer.name))];
+      const printerStates = printers.slice(0, 4).map(printer =>
+        `${printer.name}: ${Number.isFinite(printer.status) ? `0x${printer.status.toString(16).toUpperCase()}` : 'unknown status'}`
+      ).join('; ');
       const seenAt = new Date().toISOString();
       const { error } = await db.from('shops')
         .update({ printers: names, printer_agent_seen_at: seenAt })
@@ -499,7 +502,9 @@ function dashboard() {
       printerStatus.classList.toggle('offline', !available.length);
       printerStatus.textContent = available.length
         ? `${available.length} printer${available.length === 1 ? '' : 's'} ready on this computer.`
-        : 'No ready printers detected on this computer.';
+        : printers.length
+          ? `Windows listed printers, but none are ready (${printerStates}). Check their status in Windows Settings > Bluetooth & devices > Printers & scanners.`
+          : 'Windows returned no printers. Check Windows Settings > Bluetooth & devices > Printers & scanners to confirm a printer is installed.';
     } catch (error) {
       console.error('Could not sync PrintDesk printers:', error);
       printerStatus.classList.add('offline');
@@ -562,7 +567,7 @@ function dashboard() {
       dashboardHero,
       metricGrid,
       printerCard,
-      downloadCard,
+    ...(!desktopAgent ? [downloadCard] : []),
       ordersSection,
       el('section', { className: 'card qr-access' },
       el('div', { className: 'section-heading' },
