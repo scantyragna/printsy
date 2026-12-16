@@ -112,17 +112,28 @@ function createTray() {
   tray.on('double-click', () => mainWindow && mainWindow.show());
 }
 
+function getPrinterStatus(printer) {
+  return typeof printer.status === 'number' && Number.isFinite(printer.status)
+    ? printer.status
+    : null;
+}
+
+function isPrinterAvailable(printer) {
+  const status = getPrinterStatus(printer);
+  return status === null || (status & blockedPrinterStatus) === 0;
+}
+
 ipcMain.handle('printers:list', async event => {
   if (!isTrustedPage(event)) throw new Error('Printer access is only available to the PrintDesk desktop app.');
   const printers = await event.sender.getPrintersAsync();
   return printers.map(printer => {
-    const status = Number(printer.status);
+    const status = getPrinterStatus(printer);
     return {
       name: printer.name,
       displayName: printer.displayName || printer.name,
       isDefault: Boolean(printer.isDefault),
       status,
-      available: Number.isFinite(status) && (status & blockedPrinterStatus) === 0
+      available: isPrinterAvailable(printer)
     };
   }).filter(printer => printer.name);
 });
@@ -141,8 +152,8 @@ ipcMain.handle('print:file', async (event, request) => {
 
   const printers = await event.sender.getPrintersAsync();
   const printer = printers.find(item => item.name === request.printerName);
-  if (!printer || !Number.isFinite(Number(printer.status)) || (Number(printer.status) & blockedPrinterStatus) !== 0) {
-    throw new Error('That printer is no longer ready. Refresh the printer list and ask the customer to choose again.');
+  if (!printer || !isPrinterAvailable(printer)) {
+    throw new Error('That printer is no longer available. Refresh the printer list and ask the customer to choose again.');
   }
 
   if (!allowedPaperSizes.has(request.pageSize)) {

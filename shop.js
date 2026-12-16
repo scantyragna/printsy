@@ -488,6 +488,7 @@ function dashboard() {
       const printers = await window.printDeskAgent.getPrinters();
       const available = printers.filter(printer => printer.available);
       const names = [...new Set(available.map(printer => printer.name))];
+      const statusUnknown = available.some(printer => !Number.isFinite(printer.status));
       const printerStates = printers.slice(0, 4).map(printer =>
         `${printer.name}: ${Number.isFinite(printer.status) ? `0x${printer.status.toString(16).toUpperCase()}` : 'unknown status'}`
       ).join('; ');
@@ -501,7 +502,9 @@ function dashboard() {
       drawPrinters(available);
       printerStatus.classList.toggle('offline', !available.length);
       printerStatus.textContent = available.length
-        ? `${available.length} printer${available.length === 1 ? '' : 's'} ready on this computer.`
+        ? statusUnknown
+          ? `${available.length} printer${available.length === 1 ? '' : 's'} detected. Windows does not report readiness here; confirm printer status in Windows Settings.`
+          : `${available.length} printer${available.length === 1 ? '' : 's'} ready on this computer.`
         : printers.length
           ? `Windows listed printers, but none are ready (${printerStates}). Check their status in Windows Settings > Bluetooth & devices > Printers & scanners.`
           : 'Windows returned no printers. Check Windows Settings > Bluetooth & devices > Printers & scanners to confirm a printer is installed.';
