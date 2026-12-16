@@ -6,13 +6,15 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "desktop": "electron .",
-    "desktop:package": "node desktop/build-icon.cjs && electron-builder --win nsis"
+    "desktop:package": "node desktop/build-icon.cjs && electron-builder --win nsis",
+    "desktop:test": "node --test desktop/image-to-pdf.test.cjs"
   },
   "devDependencies": {
     "electron": "^45.6.2",
     "electron-builder": "26.18.1"
   },
   "dependencies": {
+    "pdf-lib": "^1.17.1",
     "pdf-to-printer": "^5.8.1"
   },
   "build": {

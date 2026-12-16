@@ -4,6 +4,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { fileURLToPath } = require('node:url');
 const { print: printToPrinter } = require('pdf-to-printer');
+const imageToPdf = require('./image-to-pdf.cjs');
 
 const appRoot = path.resolve(__dirname, '..');
 const trustedPages = new Set([
@@ -180,14 +181,15 @@ ipcMain.handle('print:file', async (event, request) => {
       : fileData[0] === 0xff && fileData[1] === 0xd8 && fileData[2] === 0xff;
   if (!signatureMatches) throw new Error('The file contents do not match its file type.');
 
-  const extension = request.mimeType === 'application/pdf' ? '.pdf'
-    : request.mimeType === 'image/png' ? '.png' : '.jpg';
-  const tempFile = path.join(app.getPath('temp'), `printdesk-${randomUUID()}${extension}`);
+  const tempFile = path.join(app.getPath('temp'), `printdesk-${randomUUID()}.pdf`);
   let printError;
   let tempFileCreated = false;
 
   try {
-    await fs.writeFile(tempFile, fileData, { flag: 'wx' });
+    const printData = request.mimeType === 'application/pdf'
+      ? fileData
+      : await imageToPdf(fileData, request.mimeType, request.pageSize);
+    await fs.writeFile(tempFile, printData, { flag: 'wx' });
     tempFileCreated = true;
     await printToPrinter(tempFile, {
       printer: printer.name,
