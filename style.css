@@ -198,6 +198,43 @@ p {
   font-weight: 650;
 }
 
+.desktop-download-link {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 12px 16px 12px 12px;
+  border: 1px solid rgba(82, 87, 200, .15);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, .8);
+  box-shadow: 0 8px 24px rgba(34, 36, 82, .05);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.desktop-download-link:hover {
+  transform: translateY(-2px);
+  border-color: rgba(82, 87, 200, .32);
+  box-shadow: 0 12px 30px rgba(34, 36, 82, .1);
+}
+
+.desktop-download-link > span:last-child {
+  display: grid;
+  gap: 3px;
+}
+
+.desktop-download-link strong {
+  font-size: .88rem;
+}
+
+.desktop-download-link small {
+  color: var(--muted);
+  font-size: .74rem;
+}
+
 .benefit-index {
   display: grid;
   width: 34px;
@@ -619,6 +656,203 @@ details.card > :last-child {
   margin: 12px 0 0;
   color: var(--muted);
   font-size: .84rem;
+}
+
+.companion-download-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(190px, auto);
+  align-items: center;
+  gap: 16px;
+  border-color: rgba(82, 87, 200, .13);
+  background: linear-gradient(110deg, #fff, #f8f8ff);
+}
+
+.companion-download-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.companion-download-card p {
+  margin: 5px 0 0;
+  font-size: .84rem;
+}
+
+.download-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 1px solid #dfe0f6;
+  border-radius: 14px;
+  background: #f0f0ff;
+  color: var(--brand-dark);
+  font-size: 1.35rem;
+  font-weight: 750;
+}
+
+.button-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 15px;
+  border-radius: 11px;
+  background: var(--brand);
+  box-shadow: 0 4px 12px rgba(66, 68, 154, .12);
+  color: #fff;
+  font-size: .84rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color .18s ease, transform .18s ease;
+}
+
+.button-link:hover {
+  transform: translateY(-1px);
+  background: var(--brand-dark);
+}
+
+.owner-inbox-page {
+  width: min(100%, 820px);
+  padding-top: 24px;
+}
+
+.owner-inbox-header {
+  margin: 0 0 14px;
+}
+
+.dashboard-return {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0 0 18px;
+  color: var(--brand-dark);
+  font-size: .84rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dashboard-return:hover {
+  text-decoration: underline;
+}
+
+.owner-inbox-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.owner-inbox-title > img,
+.inbox-welcome > img {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  padding: 4px;
+  border: 1px solid #dfe0f3;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 5px 14px rgba(34, 36, 82, .07);
+}
+
+.owner-inbox-title h1 {
+  margin: 3px 0;
+  color: var(--ink);
+  font-size: clamp(1.45rem, 4vw, 2rem);
+  letter-spacing: -.04em;
+}
+
+.inbox-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #28806f;
+  font-size: .78rem;
+}
+
+.inbox-presence > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #27ac92;
+  box-shadow: 0 0 0 4px rgba(39, 172, 146, .12);
+}
+
+.inbox-welcome {
+  display: flex;
+  align-items: flex-end;
+  gap: 9px;
+  margin: 0 0 15px;
+  animation: message-in .3s ease-out both;
+}
+
+.inbox-welcome > img {
+  width: 30px;
+  height: 30px;
+  flex-basis: 30px;
+  margin-bottom: 5px;
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.inbox-welcome-message {
+  display: grid;
+  max-width: 600px;
+  gap: 5px;
+  padding: 13px 15px;
+  border: 1px solid #e4e5f1;
+  border-radius: 16px 16px 16px 5px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(34, 36, 82, .045);
+  font-size: .87rem;
+}
+
+.inbox-welcome-message strong {
+  color: var(--ink);
+}
+
+.inbox-welcome-message span {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.owner-inbox-page .printer-card {
+  margin-bottom: 22px;
+  padding: 16px 19px;
+  border-radius: 15px;
+  box-shadow: 0 6px 18px rgba(34, 36, 82, .04);
+}
+
+.owner-inbox-page .printer-card .section-heading h2 {
+  font-size: 1.1rem;
+}
+
+.owner-inbox-page .printer-help {
+  margin-bottom: 0;
+}
+
+.owner-inbox-orders {
+  margin-top: 22px;
+}
+
+.empty-bot-avatar {
+  width: 36px;
+  height: 36px;
+  padding: 3px;
+  border: 1px solid #e2e3f3;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.owner-inbox-page .empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 18px;
+  border-style: solid;
+  border-radius: 16px 16px 16px 5px;
+  text-align: left;
 }
 
 .order-file {
@@ -1356,6 +1590,49 @@ details.card > :last-child {
 
   .auth-benefits > div {
     align-items: center;
+  }
+
+  .desktop-download-link {
+    width: 100%;
+    margin-top: 18px;
+  }
+
+  .companion-download-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 17px;
+  }
+
+  .companion-download-card .button-link {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .owner-inbox-page {
+    padding: 16px 14px 40px;
+  }
+
+  .owner-inbox-title {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .owner-inbox-title > img {
+    width: 42px;
+    height: 42px;
+    flex-basis: 42px;
+  }
+
+  .owner-inbox-title h1 {
+    font-size: 1.35rem;
+  }
+
+  .owner-inbox-page .printer-card {
+    padding: 14px;
+  }
+
+  .owner-inbox-page .printer-card .section-heading {
+    align-items: flex-start;
   }
 
   .dashboard-hero {

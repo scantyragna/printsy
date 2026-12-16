@@ -119,7 +119,11 @@ function login() {
     el('div', { className: 'auth-benefits' },
       el('div', {}, el('span', { className: 'benefit-index' }, '01'), el('span', {}, 'See every order at a glance')),
       el('div', {}, el('span', { className: 'benefit-index' }, '02'), el('span', {}, 'Choose the printer when you approve')),
-      el('div', {}, el('span', { className: 'benefit-index' }, '03'), el('span', {}, 'Keep customers updated'))));
+      el('div', {}, el('span', { className: 'benefit-index' }, '03'), el('span', {}, 'Keep customers updated'))),
+    el('a', { className: 'desktop-download-link', href: DESKTOP_DOWNLOAD_URL, download: true },
+      el('span', { className: 'download-icon', 'aria-hidden': 'true' }, '↓'),
+      el('span', {}, el('strong', {}, 'Download the Windows companion'),
+        el('small', {}, 'Install it on the shop computer to connect local printers'))));
   show(el('div', { className: 'auth-layout' }, intro, form));
 }
 function createShop() {
@@ -367,6 +371,7 @@ async function processApprovedJobs() {
 function dashboard() {
   $('main').className = 'dashboard';
   $('title').textContent = shop.name;
+  const ownerInboxMode = new URLSearchParams(location.search).get('view') === 'orders';
   const desktopAgent = Boolean(window.printDeskAgent && window.printDeskAgent.isDesktop);
   let savedAppUrl = '';
   if (!PUBLIC_APP_URL && location.protocol === 'file:') {
@@ -382,7 +387,7 @@ function dashboard() {
   if (baseUrl) {
     try {
       customerLink = new URL(`chat.html?s=${encodeURIComponent(shop.slug)}`, baseUrl).href;
-      ownerLink = new URL('index.html', baseUrl).href;
+      ownerLink = new URL('index.html?view=orders', baseUrl).href;
     } catch (error) {
       console.error('The configured PrintDesk app URL is invalid:', error);
     }
@@ -393,7 +398,9 @@ function dashboard() {
   const ordersById = new Map();
   const list = el('div', { className: 'orders-list' });
   const status = el('p', { className: 'orders-status', 'aria-live': 'polite' }, 'Loading your order queue…');
-  const empty = el('div', { className: 'card empty-state' }, 'New customer orders will appear here.');
+  const empty = el('div', { className: 'card empty-state' },
+    el('img', { className: 'empty-bot-avatar', src: './bot.svg', alt: '', 'aria-hidden': 'true' }),
+    el('span', { className: 'empty-state-text' }, 'Your queue is clear. New customer orders will appear here.'));
   const searchOrders = el('input', {
     type: 'search',
     className: 'order-search',
@@ -449,7 +456,7 @@ function dashboard() {
       ? `Showing ${visible} of ${ordersById.size} recent orders · refreshes automatically`
       : 'Your order queue refreshes automatically.';
     empty.hidden = ordersById.size > 0 && visible > 0;
-    empty.textContent = ordersById.size
+    empty.querySelector('.empty-state-text').textContent = ordersById.size
       ? 'No orders match these filters. Try a different search or status.'
       : 'Your queue is clear. New customer orders will appear here.';
   };
@@ -458,7 +465,7 @@ function dashboard() {
   const orderToolbar = el('div', { className: 'order-toolbar' }, searchOrders, orderFilter);
   const ordersSection = el('section', { className: 'orders-section' },
     el('div', { className: 'orders-header' },
-      el('div', {}, el('span', { className: 'eyebrow' }, 'LIVE QUEUE'), el('h2', {}, 'Orders')),
+      el('div', {}, el('span', { className: 'eyebrow' }, 'LIVE QUEUE'), el('h2', {}, ownerInboxMode ? 'Incoming print requests' : 'Orders')),
       el('span', { className: 'queue-live' }, el('span', { 'aria-hidden': 'true' }), 'Live')),
     orderToolbar, status, empty, list);
   const printerStatus = el('p', { className: 'printer-status', 'aria-live': 'polite' });
@@ -532,13 +539,36 @@ function dashboard() {
       el('span', { className: 'printer-pulse', 'aria-hidden': 'true' })),
     printerStatus, printerList,
     el('p', { className: 'printer-help' }, 'Choose the printer for each order when you approve it. The shop computer sends approved jobs to that printer.'));
+  const downloadCard = el('section', { className: 'card companion-download-card' },
+    el('div', { className: 'download-icon', 'aria-hidden': 'true' }, '↓'),
+    el('div', {}, el('h2', {}, 'Set up the shop computer'),
+      el('p', {}, 'Install PrintDesk Companion on the Windows computer connected to your printers. Keep it running to receive approved jobs.')),
+    el('a', { className: 'button-link', href: DESKTOP_DOWNLOAD_URL, download: true }, 'Download Windows companion'));
+  const inboxHeader = el('section', { className: 'owner-inbox-header' },
+    el('a', { className: 'dashboard-return', href: 'index.html' }, '← Shop dashboard & QR codes'),
+    el('div', { className: 'owner-inbox-title' },
+      el('img', { src: './bot.svg', alt: '', 'aria-hidden': 'true' }),
+      el('div', {}, el('span', { className: 'eyebrow' }, 'PRINTDESK ASSISTANT'),
+        el('h1', {}, `${shop.name} order inbox`),
+        el('span', { className: 'inbox-presence' }, el('span', { 'aria-hidden': 'true' }), 'Watching for new orders'))));
+  const inboxWelcome = el('div', { className: 'inbox-welcome' },
+    el('img', { src: './bot.svg', alt: '', 'aria-hidden': 'true' }),
+    el('div', { className: 'inbox-welcome-message' },
+      el('strong', {}, 'I’m here to help manage your print queue.'),
+      el('span', {}, 'When a request arrives, review the file and details, choose a printer, then approve or decline it.')));
   ordersSection.id = 'orders';
-  show(
-    dashboardHero,
-    metricGrid,
-    printerCard,
-    ordersSection,
-    el('section', { className: 'card qr-access' },
+  if (ownerInboxMode) {
+    $('main').classList.add('owner-inbox-page');
+    ordersSection.classList.add('owner-inbox-orders');
+    show(inboxHeader, inboxWelcome, printerCard, ordersSection);
+  } else {
+    show(
+      dashboardHero,
+      metricGrid,
+      printerCard,
+      downloadCard,
+      ordersSection,
+      el('section', { className: 'card qr-access' },
       el('div', { className: 'section-heading' },
         el('div', {}, el('span', { className: 'eyebrow' }, 'QUICK ACCESS'), el('h2', {}, 'Scan to open PrintDesk'))),
       el('div', { className: 'qr-grid' },
@@ -552,7 +582,7 @@ function dashboard() {
             } }, 'Loading QR code…')] : [])),
         el('article', { className: 'qr-panel owner-qr-panel' },
           el('h3', {}, 'Owner phone app'),
-          el('p', {}, 'Scan to open the owner dashboard on your phone. Log in with your shop account.'),
+          el('p', {}, 'Scan to open your live order inbox. Use the dashboard link there to return to QR codes and shop settings.'),
           ...(ownerLink ? [ownerQr, el('a', { href: ownerLink }, ownerLink),
             el('button', { disabled: true, onclick: () => {
               const canvas = ownerQr.querySelector('canvas');
@@ -592,8 +622,9 @@ function dashboard() {
       ] : [])),
     el('details', { className: 'card' }, el('summary', {}, 'Bot questions'), el('p', {}, 'One per line. For buttons: Question | choice, choice'), questions,
       el('button', { onclick: async () => { shop.questions = toList(questions.value); must(await db.from('shops').update({ questions: shop.questions }).eq('id', shop.id)); alert('Saved'); } }, 'Save')),
-    list);
-  if (customerLink && ownerLink) {
+      list);
+  }
+  if (!ownerInboxMode && customerLink && ownerLink) {
     loadQRCode().then(QRCode => {
       new QRCode(customerQr, { text: customerLink, width: 220, height: 220 });
       new QRCode(ownerQr, { text: ownerLink, width: 220, height: 220 });
