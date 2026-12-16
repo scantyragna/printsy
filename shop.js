@@ -119,11 +119,7 @@ function login() {
     el('div', { className: 'auth-benefits' },
       el('div', {}, el('span', { className: 'benefit-index' }, '01'), el('span', {}, 'See every order at a glance')),
       el('div', {}, el('span', { className: 'benefit-index' }, '02'), el('span', {}, 'Choose the printer when you approve')),
-      el('div', {}, el('span', { className: 'benefit-index' }, '03'), el('span', {}, 'Keep customers updated'))),
-    el('a', { className: 'desktop-download-link', href: DESKTOP_DOWNLOAD_URL, download: true },
-      el('span', { className: 'download-icon', 'aria-hidden': 'true' }, '↓'),
-      el('span', {}, el('strong', {}, 'Download the Windows companion'),
-        el('small', {}, 'Install it on the shop computer to connect local printers'))));
+      el('div', {}, el('span', { className: 'benefit-index' }, '03'), el('span', {}, 'Keep customers updated'))));
   show(el('div', { className: 'auth-layout' }, intro, form));
 }
 function createShop() {
@@ -542,7 +538,7 @@ function dashboard() {
   const downloadCard = el('section', { className: 'card companion-download-card' },
     el('div', { className: 'download-icon', 'aria-hidden': 'true' }, '↓'),
     el('div', {}, el('h2', {}, 'Set up the shop computer'),
-      el('p', {}, 'Install PrintDesk Companion on the Windows computer connected to your printers. Keep it running to receive approved jobs.')),
+      el('p', {}, 'Install and open PrintDesk Companion on the Windows computer connected to your printers, then sign in with this shop account. Keep it running to report printers and receive approved jobs.')),
     el('a', { className: 'button-link', href: DESKTOP_DOWNLOAD_URL, download: true }, 'Download Windows companion'));
   const inboxHeader = el('section', { className: 'owner-inbox-header' },
     el('a', { className: 'dashboard-return', href: 'index.html' }, '← Shop dashboard & QR codes'),
@@ -666,7 +662,7 @@ function dashboard() {
         printerStatus.classList.toggle('offline', !fresh);
         printerStatus.textContent = fresh
           ? `${shop.printers.length} printer${shop.printers.length === 1 ? '' : 's'} reported by the shop computer.`
-          : 'The shop computer is offline or has no ready printers. New approvals are paused.';
+          : 'No ready printers have checked in. Open PrintDesk Companion on the shop computer, sign in with this shop account, and confirm Windows lists a ready printer.';
         if (previousNames !== readyPrinterNames().join('\n') || previousSeenAt !== shop.printer_agent_seen_at) {
           ordersById.forEach(existing => {
             if (existing.order.status !== 'Received') return;

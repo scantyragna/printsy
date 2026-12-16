@@ -18,7 +18,7 @@ Shop owners can sign up with an email, username, or both, plus a password; at le
 
 ## Windows shop computer and printers
 1. Deploy the site and set `PUBLIC_APP_URL` in `config.js` to its HTTPS base URL (include the trailing slash for project subpaths such as GitHub Pages). If it is left empty, the desktop dashboard asks the owner for this URL once and saves it on that computer.
-2. The Windows companion installer is downloadable from the PrintDesk sign-in page and shop dashboard. It is published as a GitHub Release asset. Alternatively, run `npm install`, then `npm run desktop:package` to build it locally into `dist`.
+2. The Windows companion installer is downloadable from the signed-in shop dashboard. It is published as a GitHub Release asset. Alternatively, run `npm install`, then `npm run desktop:package` to build it locally into `dist`.
 3. Install and open PrintDesk Companion on the shop computer, then log in as the shop owner. The desktop app starts with Windows and stays in the system tray when its window is closed.
 4. Keep the computer powered on, signed in to Windows, and online. The desktop app reports printers that Windows considers ready. If the computer is off or the agent has not checked in recently, customers cannot submit orders.
 5. The shop dashboard shows two QR codes: customers scan the customer code to submit files, and the owner scans the owner code to open a live order-inbox page on their phone. The owner signs in with the shop account, chooses a printer for each order, and approves it. A link returns to the main dashboard with the QR codes and shop settings. The Windows companion checks for approved jobs and sends supported PDF, JPG, and PNG files to the selected printer. The owner then marks the order ready for pickup.
