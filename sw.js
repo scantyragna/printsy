@@ -1,4 +1,4 @@
-const CACHE_NAME = 'printdesk-v6';
+const CACHE_NAME = 'printdesk-v10';
 const APP_SHELL = [
   './',
   './index.html',
@@ -67,7 +67,17 @@ self.addEventListener('fetch', event => {
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
+      .then(cache => Promise.all(APP_SHELL.map(async asset => {
+        const shellUrl = new URL(asset, self.registration.scope);
+        const fetchUrl = new URL(shellUrl);
+        fetchUrl.searchParams.set('pd-shell-cache', CACHE_NAME);
+        const request = new Request(fetchUrl, { cache: 'reload' });
+        const response = await fetch(request);
+        if (!response.ok && response.type !== 'opaque') {
+          throw new Error(`Could not cache the PrintDesk app shell resource: ${asset}`);
+        }
+        await cache.put(shellUrl.href, response);
+      })))
       .then(() => self.skipWaiting())
   );
 });

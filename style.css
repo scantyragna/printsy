@@ -61,6 +61,74 @@ header {
   animation: header-in .35s ease-out both;
 }
 
+#startup-splash {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 34%, rgba(119, 123, 232, .17), transparent 25rem),
+    #f6f7fc;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .38s ease, visibility .38s ease;
+}
+
+#startup-splash.splash-exit {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.startup-splash-content {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+}
+
+.startup-splash-logo {
+  width: 104px;
+  height: 104px;
+  border-radius: 27px;
+  box-shadow: 0 16px 38px rgba(48, 51, 125, .22);
+  animation: splash-logo-reveal 3s cubic-bezier(.2, .75, .3, 1) both;
+}
+
+.startup-splash-name {
+  color: #30336d;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  animation: splash-name-reveal 3s ease both;
+}
+
+.startup-splash-caption {
+  color: var(--muted);
+  font-size: .82rem;
+  letter-spacing: .035em;
+  animation: splash-name-reveal 3s ease both;
+}
+
+.startup-splash-track {
+  width: 172px;
+  height: 4px;
+  margin-top: 13px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e2e3f2;
+}
+
+.startup-splash-track > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #777be8, #25c3a8);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: splash-progress 3s cubic-bezier(.25, .65, .25, 1) both;
+}
+
 .brand-mark {
   width: 38px;
   height: 38px;
@@ -212,6 +280,7 @@ p {
   box-shadow: 0 8px 24px rgba(34, 36, 82, .05);
   color: var(--ink);
   text-decoration: none;
+  animation: download-attention 10s ease-in-out infinite;
   transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
 
@@ -705,12 +774,18 @@ details.card > :last-child {
   font-weight: 700;
   text-align: center;
   text-decoration: none;
+  animation: download-attention 10s ease-in-out infinite;
   transition: background-color .18s ease, transform .18s ease;
 }
 
 .button-link:hover {
   transform: translateY(-1px);
   background: var(--brand-dark);
+}
+
+.desktop-download-link:hover,
+.button-link:hover {
+  animation-play-state: paused;
 }
 
 .owner-inbox-page {
@@ -1439,6 +1514,32 @@ details.card > :last-child {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+@keyframes splash-logo-reveal {
+  0% { opacity: 0; transform: translateY(18px) scale(.82) rotate(-7deg); }
+  18% { opacity: 1; transform: translateY(-3px) scale(1.04) rotate(2deg); }
+  30%, 78% { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+  100% { opacity: 0; transform: translateY(-10px) scale(.96); }
+}
+
+@keyframes splash-name-reveal {
+  0%, 12% { opacity: 0; transform: translateY(7px); }
+  26%, 78% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-5px); }
+}
+
+@keyframes splash-progress {
+  0% { transform: scaleX(0); }
+  76%, 100% { transform: scaleX(1); }
+}
+
+@keyframes download-attention {
+  0%, 82%, 100% { transform: translateY(0) scale(1); }
+  85% { transform: translateY(-2px) scale(1.025); }
+  88% { transform: translateY(0) scale(1); }
+  91% { transform: translateY(-1px) scale(1.012); }
+  94% { transform: translateY(0) scale(1); }
 }
 
 @keyframes message-in {

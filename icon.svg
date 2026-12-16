@@ -1,18 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <linearGradient id="brand" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#6065D8"/>
-      <stop offset="1" stop-color="#343879"/>
+    <linearGradient id="brand" x1="58" y1="30" x2="462" y2="486" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#777BE8"/>
+      <stop offset=".52" stop-color="#5055C8"/>
+      <stop offset="1" stop-color="#292F76"/>
     </linearGradient>
-    <linearGradient id="paper" x1="160" y1="320" x2="352" y2="448" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F6F7FF"/>
-      <stop offset="1" stop-color="#C8F5EC"/>
+    <linearGradient id="sheet" x1="166" y1="314" x2="356" y2="455" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E6F9F5"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="294" y1="63" x2="354" y2="123" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F4F4FF"/>
+      <stop offset="1" stop-color="#CFD1FF"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="116" fill="url(#brand)"/>
-  <path d="M154 86h204a18 18 0 0 1 18 18v117H136V104a18 18 0 0 1 18-18Z" fill="#fff"/>
-  <path d="M111 191h290c35 0 63 28 63 63v100c0 26-21 47-47 47h-52v-91H147v91H95c-26 0-47-21-47-47V254c0-35 28-63 63-63Z" fill="#fff"/>
-  <path d="M150 320h212v118H150z" fill="url(#paper)"/>
-  <path d="M183 356h146M183 386h118" stroke="#5257C8" stroke-linecap="round" stroke-width="14" opacity=".72"/>
-  <circle cx="382" cy="250" r="17" fill="#24B8A7"/>
+  <circle cx="407" cy="111" r="118" stroke="#FFFFFF" stroke-opacity=".09" stroke-width="2"/>
+  <circle cx="407" cy="111" r="78" stroke="#FFFFFF" stroke-opacity=".07" stroke-width="2"/>
+  <path d="M168 66a14 14 0 0 1 14-14h111l59 59v190H168V66Z" fill="#FFFFFF"/>
+  <path d="M293 53v45a14 14 0 0 0 14 14h45" fill="url(#fold)"/>
+  <path d="M90 172h332a47 47 0 0 1 47 47v101a44 44 0 0 1-44 44h-42v-62H129v62H87a44 44 0 0 1-44-44V219a47 47 0 0 1 47-47Z" fill="#FFFFFF"/>
+  <path d="M166 204h180v17H166z" fill="#343B91" opacity=".82"/>
+  <path d="M144 301a17 17 0 0 1 17-17h190a17 17 0 0 1 17 17v139a17 17 0 0 1-17 17H161a17 17 0 0 1-17-17V301Z" fill="url(#sheet)"/>
+  <path d="M184 344h144M184 377h126M184 410h92" stroke="#696ED0" stroke-linecap="round" stroke-width="13" opacity=".72"/>
+  <circle cx="390" cy="250" r="15" fill="#25C3A8"/>
+  <circle cx="390" cy="250" r="27" stroke="#25C3A8" stroke-opacity=".2" stroke-width="8"/>
 </svg>
