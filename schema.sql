@@ -5,6 +5,10 @@ create table shops (
   name text not null check (length(name) between 2 and 60),
   printers jsonb not null default '[]'::jsonb check (jsonb_typeof(printers) = 'array'),
   printer_agent_seen_at timestamptz,
+  print_settings jsonb not null default '{}'::jsonb,
+  logo_path text,
+  onboarding_completed boolean not null default false,
+  minutes_per_order integer not null default 5,
   questions jsonb not null default '[
     {"q":"What size?","options":["A4","A5","A3"]},
     {"q":"Colour or black and white?","options":["Colour","Black and white"]},
@@ -20,6 +24,9 @@ create table orders (
   file_name text not null,
   printer_name text,
   answers jsonb not null,
+  print_items jsonb not null default '[]'::jsonb,
+  estimated_total numeric(12,2) not null default 0,
+  print_error text,
   status text not null default 'Received' check (status in (
     'Received','Approved','Printing','Sent to printer','Manual print required','Ready for pickup','Declined'
   )),
@@ -64,9 +71,45 @@ create policy orders_edit on orders for update to authenticated
     )
   );
 
+create table order_messages (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references orders on delete cascade,
+  sender_id uuid not null default auth.uid() references auth.users on delete cascade,
+  body text not null check (length(trim(body)) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+create index order_messages_order_created_idx on order_messages (order_id, created_at);
+alter table order_messages enable row level security;
+grant select, insert on order_messages to authenticated;
+
+create policy order_messages_read on order_messages for select to authenticated using (
+  exists (
+    select 1 from orders o
+    where o.id = order_messages.order_id
+      and (
+        o.customer = auth.uid()
+        or exists (select 1 from shops s where s.id = o.shop_id and s.owner = auth.uid())
+      )
+  )
+);
+create policy order_messages_add on order_messages for insert to authenticated with check (
+  order_messages.sender_id = auth.uid()
+  and exists (
+    select 1 from orders o
+    where o.id = order_messages.order_id
+      and (
+        o.customer = auth.uid()
+        or exists (select 1 from shops s where s.id = o.shop_id and s.owner = auth.uid())
+      )
+  )
+);
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('files', 'files', false, 20971520, array['application/pdf','image/jpeg','image/png',
-  'application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
+  'application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain','application/rtf']);
 
 -- file path is shop_id/customer_id/file
 create policy files_add on storage.objects for insert to authenticated
@@ -76,3 +119,35 @@ create policy files_read on storage.objects for select to authenticated using (
   or (storage.foldername(name))[1] in (select id::text from public.shops where owner = auth.uid())));
 create policy files_delete on storage.objects for delete to authenticated using (
   bucket_id = 'files' and (storage.foldername(name))[1] in (select id::text from public.shops where owner = auth.uid()));
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('shop-logos', 'shop-logos', true, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+create policy shop_logos_add on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'shop-logos'
+    and (storage.foldername(name))[1] in (
+      select id::text from public.shops where owner = auth.uid()
+    )
+  );
+
+create policy shop_logos_update on storage.objects for update to authenticated
+  using (
+    bucket_id = 'shop-logos'
+    and (storage.foldername(name))[1] in (
+      select id::text from public.shops where owner = auth.uid()
+    )
+  )
+  with check (
+    bucket_id = 'shop-logos'
+    and (storage.foldername(name))[1] in (
+      select id::text from public.shops where owner = auth.uid()
+    )
+  );
+
+create policy shop_logos_read on storage.objects for select
+  using (bucket_id = 'shop-logos');

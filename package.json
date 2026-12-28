@@ -7,7 +7,7 @@
   "scripts": {
     "desktop": "electron .",
     "desktop:package": "node desktop/build-icon.cjs && electron-builder --win nsis",
-    "desktop:test": "node --test desktop/image-to-pdf.test.cjs"
+    "desktop:test": "node --test desktop/image-to-pdf.test.cjs desktop/normalize-pdf.test.cjs desktop/order-file.test.cjs"
   },
   "devDependencies": {
     "electron": "^45.6.2",

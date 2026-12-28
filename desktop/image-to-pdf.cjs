@@ -14,7 +14,10 @@ async function imageToPdf(imageData, mimeType, paperSize) {
   const landscape = image.width > image.height;
   const width = landscape ? paper[1] : paper[0];
   const height = landscape ? paper[0] : paper[1];
-  const scale = Math.min(width / image.width, height / image.height);
+  const margin = 18;
+  const printableWidth = width - margin * 2;
+  const printableHeight = height - margin * 2;
+  const scale = Math.min(printableWidth / image.width, printableHeight / image.height);
   const imageWidth = image.width * scale;
   const imageHeight = image.height * scale;
   const page = document.addPage([width, height]);

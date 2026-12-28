@@ -28,18 +28,38 @@ function login() {
   const email = el('input', { type: 'email', placeholder: 'Email (optional)', autocomplete: 'email' });
   const username = el('input', { type: 'text', placeholder: 'Username (optional, 3-30 characters)', autocomplete: 'username', minLength: 3, maxLength: 30 });
   const pass = el('input', { type: 'password', placeholder: 'Password (6+ characters)', autocomplete: 'current-password', minLength: 6, required: true });
-  const note = el('p');
+  const identifierField = el('label', { className: 'form-field', htmlFor: 'owner-identifier' },
+    el('span', {}, 'Email or username'));
+  identifier.id = 'owner-identifier';
+  identifierField.append(identifier);
+  const emailField = el('label', { className: 'form-field', htmlFor: 'owner-email' }, el('span', {}, 'Email address'));
+  email.id = 'owner-email';
+  emailField.append(email);
+  const usernameField = el('label', { className: 'form-field', htmlFor: 'owner-username' }, el('span', {}, 'Username'));
+  username.id = 'owner-username';
+  usernameField.append(username);
+  const passwordField = el('label', { className: 'form-field', htmlFor: 'owner-password' }, el('span', {}, 'Password'));
+  pass.id = 'owner-password';
+  passwordField.append(pass);
+  const note = el('p', { className: 'auth-note', 'aria-live': 'polite' });
   const submit = el('button', { type: 'submit' }, '');
   const toggle = el('button', { type: 'button', className: 'alt' }, '');
-  const form = el('form', { className: 'card auth-card' }, heading, identifier, email, username, pass, submit, toggle, note);
+  const form = el('form', { className: 'card auth-card' },
+    heading,
+    el('p', { className: 'auth-form-copy' }, 'Sign in to review orders, manage printers, and keep customers updated.'),
+    el('div', { className: 'auth-fields' }, identifierField, emailField, usernameField, passwordField),
+    submit, toggle, note);
 
   const render = () => {
     const signingUp = mode === 'signup';
-    heading.textContent = signingUp ? 'Create shop owner account' : 'Shop owner';
+    heading.textContent = signingUp ? 'Create your owner account' : 'Welcome back';
     identifier.hidden = signingUp;
+    identifierField.hidden = signingUp;
     identifier.required = !signingUp;
     email.hidden = !signingUp;
+    emailField.hidden = !signingUp;
     username.hidden = !signingUp;
+    usernameField.hidden = !signingUp;
     pass.autocomplete = signingUp ? 'new-password' : 'current-password';
     note.textContent = signingUp
       ? 'Enter an email, a username, or both. Username-only accounts require email confirmation to be off and need manual password recovery.'
@@ -113,26 +133,229 @@ function login() {
   };
   render();
   const intro = el('section', { className: 'auth-intro' },
-    el('span', { className: 'eyebrow' }, 'PRINTDESK · SHOP PORTAL'),
-    el('h1', {}, 'Your print shop, in sync.'),
-    el('p', {}, 'One calm workspace for incoming orders, connected printers, and pickup-ready jobs.'),
+    el('span', { className: 'auth-intro-label' }, 'Print shop workspace'),
+    el('h1', {}, 'Every job, from file to finished print.'),
+    el('p', {}, 'Collect customer files, choose a printer, and keep each order moving from one clear workspace.'),
     el('div', { className: 'auth-benefits' },
-      el('div', {}, el('span', { className: 'benefit-index' }, '01'), el('span', {}, 'See every order at a glance')),
-      el('div', {}, el('span', { className: 'benefit-index' }, '02'), el('span', {}, 'Choose the printer when you approve')),
-      el('div', {}, el('span', { className: 'benefit-index' }, '03'), el('span', {}, 'Keep customers updated'))));
+      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'One queue for every customer order')),
+      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Choose a printer before approval')),
+      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Clear pickup updates for customers'))));
   show(el('div', { className: 'auth-layout' }, intro, form));
 }
 function createShop() {
   $('main').className = 'auth-page';
-  const name = el('input', { placeholder: 'Business name', maxLength: 60 });
+  const name = el('input', { placeholder: 'For example, City Print Shop', maxLength: 60 });
   show(el('div', { className: 'card auth-card' },
-    el('h2', {}, 'Create your shop'),
-    el('p', {}, 'Choose the business name customers will see.'),
-    name, el('button', { onclick: async () => {
+    el('h2', {}, 'Set up your shop'),
+    el('p', { className: 'auth-form-copy' }, 'Choose the name customers will see when they place an order.'),
+    el('label', { className: 'form-field', htmlFor: 'shop-name' }, el('span', {}, 'Business name'),
+      Object.assign(name, { id: 'shop-name' })),
+    el('button', { onclick: async () => {
+    if (!name.value.trim()) {
+      alert('Enter a business name.');
+      return;
+    }
     const slug = (name.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'shop') + '-' + Math.random().toString(36).slice(2, 6);
-    must(await db.from('shops').insert({ name: name.value.trim(), slug }));
-    start();
+    const { data, error } = await db.from('shops').insert({ name: name.value.trim(), slug }).select('*').single();
+    if (error) {
+      alert(error.message);
+      return;
+    }
+    shop = data;
+    shopOnboarding();
   } }, 'Create my shop')));
+}
+
+const supportedSheetSizes = ['A3', 'A4', 'A5', 'Letter', 'Legal'];
+
+function shopOnboarding() {
+  $('main').className = 'auth-page';
+  $('main').style.width = 'min(100% - 32px, 760px)';
+  const name = el('input', {
+    id: 'onboarding-shop-name',
+    value: shop.name || '',
+    maxLength: 60,
+    required: true
+  });
+  const currentSettings = shop.print_settings && typeof shop.print_settings === 'object'
+    ? shop.print_settings
+    : {};
+  const selected = new Set(Object.keys(currentSettings));
+  const logoInput = el('input', {
+    type: 'file',
+    accept: 'image/jpeg,image/png,image/webp'
+  });
+  logoInput.setAttribute('aria-label', 'Upload shop logo');
+  const logoPreview = el('div', { className: 'shop-logo-preview' });
+  let previewUrl = '';
+  if (shop.logo_path) {
+    const { data } = db.storage.from('shop-logos').getPublicUrl(shop.logo_path);
+    logoPreview.append(el('img', { src: data.publicUrl, alt: `${shop.name} logo` }));
+  } else {
+    logoPreview.append(el('span', {}, 'Logo'));
+  }
+  logoInput.onchange = () => {
+    const file = logoInput.files && logoInput.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Choose a logo smaller than 5 MB.');
+      logoInput.value = '';
+      return;
+    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
+    logoPreview.replaceChildren(el('img', { src: previewUrl, alt: 'New shop logo preview' }));
+  };
+  const minutes = el('input', {
+    type: 'number',
+    min: '1',
+    max: '240',
+    step: '1',
+    value: String(shop.minutes_per_order || 5),
+    required: true
+  });
+  const sizeCards = [];
+  const sizeGrid = el('div', { className: 'sheet-size-grid', role: 'group', 'aria-label': 'Available sheet sizes' });
+
+  supportedSheetSizes.forEach(size => {
+    const configured = currentSettings[size] || {};
+    const bw = el('input', {
+      type: 'number',
+      min: '0',
+      max: '999999',
+      step: '0.01',
+      value: configured.bw != null ? String(configured.bw) : '',
+      placeholder: '0.00',
+      required: true
+    });
+    const color = el('input', {
+      type: 'number',
+      min: '0',
+      max: '999999',
+      step: '0.01',
+      value: configured.color != null ? String(configured.color) : '',
+      placeholder: '0.00',
+      required: true
+    });
+    const priceFields = el('div', { className: 'sheet-price-fields' },
+      el('label', { className: 'form-field' }, el('span', {}, 'Black & white'),
+        bw),
+      el('label', { className: 'form-field' }, el('span', {}, 'Colour'),
+        color));
+    const checkbox = el('input', { type: 'checkbox', checked: selected.has(size) });
+    checkbox.setAttribute('aria-label', `Print ${size} sheets`);
+    const card = el('article', { className: `sheet-size-card${selected.has(size) ? ' selected' : ''}` },
+      el('label', { className: 'sheet-size-heading' },
+        checkbox,
+        el('strong', {}, size),
+        el('span', {}, 'Sheet')),
+      priceFields);
+    if (!selected.has(size)) priceFields.hidden = true;
+    checkbox.onchange = () => {
+      card.classList.toggle('selected', checkbox.checked);
+      priceFields.hidden = !checkbox.checked;
+      bw.required = checkbox.checked;
+      color.required = checkbox.checked;
+    };
+    bw.required = checkbox.checked;
+    color.required = checkbox.checked;
+    sizeCards.push({ size, checkbox, bw, color });
+    sizeGrid.append(card);
+  });
+
+  const note = el('p', { className: 'auth-note', 'aria-live': 'polite' });
+  const form = el('form', { className: 'card shop-onboarding-card' },
+    el('div', { className: 'onboarding-heading' },
+      el('span', { className: 'eyebrow' }, 'SHOP SETUP'),
+      el('h2', {}, 'Prepare your print menu'),
+      el('p', {}, 'Choose the sheet sizes you print and set the price for each option.')),
+    el('div', { className: 'shop-profile-fields' },
+      el('label', { className: 'form-field', htmlFor: 'onboarding-shop-name' }, el('span', {}, 'Shop name'), name),
+      el('div', { className: 'shop-logo-field' },
+        el('span', {}, 'Shop logo'),
+        el('div', { className: 'shop-logo-upload' }, logoPreview, logoInput))),
+    el('div', { className: 'section-heading' },
+      el('div', {}, el('span', { className: 'eyebrow' }, 'PRICES'), el('h3', {}, 'Available sheet sizes'))),
+    sizeGrid,
+    el('label', { className: 'form-field queue-time-field' },
+      el('span', {}, 'Average minutes per order'),
+      minutes,
+      el('small', {}, 'Used to estimate how long a new order will wait in the queue.')),
+    el('button', { type: 'submit' }, 'Save setup'),
+    note);
+
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const submit = form.querySelector('button[type="submit"]');
+    note.textContent = '';
+    const activeSizes = sizeCards.filter(item => item.checkbox.checked);
+    if (!name.value.trim()) {
+      note.textContent = 'Enter a shop name.';
+      name.focus();
+      return;
+    }
+    if (!activeSizes.length) {
+      note.textContent = 'Select at least one sheet size.';
+      return;
+    }
+    for (const item of activeSizes) {
+      if (item.bw.value === '' || item.color.value === '') {
+        note.textContent = `Enter black & white and colour prices for ${item.size}.`;
+        return;
+      }
+    }
+    submit.disabled = true;
+    submit.textContent = 'Saving setup…';
+    try {
+      let logoPath = shop.logo_path || null;
+      const file = logoInput.files && logoInput.files[0];
+      if (file) {
+        const extension = file.type === 'image/png' ? 'png'
+          : file.type === 'image/webp' ? 'webp' : 'jpg';
+        logoPath = `${shop.id}/logo.${extension}`;
+        const { error: uploadError } = await db.storage.from('shop-logos').upload(logoPath, file, {
+          upsert: true,
+          contentType: file.type
+        });
+        if (uploadError) throw uploadError;
+      }
+      const printSettings = {};
+      activeSizes.forEach(item => {
+        printSettings[item.size] = {
+          bw: Number(item.bw.value),
+          color: Number(item.color.value)
+        };
+      });
+      const minutesPerOrder = Number(minutes.value);
+      if (!Number.isInteger(minutesPerOrder) || minutesPerOrder < 1 || minutesPerOrder > 240) {
+        throw new Error('Enter between 1 and 240 minutes per order.');
+      }
+      const questions = [
+        { q: 'What size?', options: activeSizes.map(item => item.size) },
+        { q: 'Colour or black and white?', options: ['Colour', 'Black and white'] },
+        { q: 'How many copies?', options: [] }
+      ];
+      const { data, error } = await db.from('shops').update({
+        name: name.value.trim(),
+        logo_path: logoPath,
+        print_settings: printSettings,
+        minutes_per_order: minutesPerOrder,
+        questions,
+        onboarding_completed: true
+      }).eq('id', shop.id).select('*').single();
+      if (error) throw error;
+      shop = data;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      dashboard();
+    } catch (error) {
+      console.error('Could not save the PrintDesk shop setup:', error);
+      note.textContent = error.message || 'Could not save the setup. Try again.';
+      submit.disabled = false;
+      submit.textContent = 'Save setup';
+    }
+  };
+
+  show(form);
 }
 // one question per line:  Question | option, option
 const toText = qs => qs.map(q => q.q + (q.options.length ? ' | ' + q.options.join(', ') : '')).join('\n');
@@ -142,12 +365,25 @@ const toList = text => text.split('\n').filter(l => l.trim()).map(l => {
 });
 
 function printOptions(order) {
+  if (order.print_item) {
+    const item = order.print_item;
+    return {
+      pageSize: item.size || 'A4',
+      copies: Number(item.copies) || 1,
+      color: item.color !== 'bw',
+      pages: item.pages || ''
+    };
+  }
   const answers = Array.isArray(order.answers) ? order.answers : [];
   const answerFor = pattern => answers.find(item => pattern.test(item.q || ''))?.a || '';
   const requestedSize = answerFor(/paper|page|size/i);
-  const pageSize = ['A3', 'A4', 'A5', 'Letter', 'Legal'].find(size =>
-    requestedSize.toLowerCase().includes(size.toLowerCase())) || (requestedSize ? '' : 'A4');
-  if (!pageSize) throw new Error('Choose A3, A4, A5, Letter, or Legal for the paper size.');
+  const configuredSizes = Object.keys(shop.print_settings || {});
+  const allowedSizes = configuredSizes.length
+    ? configuredSizes
+    : ['A3', 'A4', 'A5', 'Letter', 'Legal'];
+  const pageSize = allowedSizes.find(size =>
+    requestedSize.toLowerCase().includes(size.toLowerCase())) || (requestedSize ? '' : allowedSizes[0]);
+  if (!pageSize) throw new Error(`Choose one of this shop's available sizes: ${allowedSizes.join(', ')}.`);
   const copiesText = answerFor(/copies|quantity/i);
   const copiesMatch = copiesText.match(/^\s*(\d+)(?:\s+copies?)?\s*$/i);
   const copies = copiesMatch ? Number(copiesMatch[1]) : copiesText ? NaN : 1;
@@ -179,10 +415,30 @@ function printerListIsFresh() {
   return Number.isFinite(seenAt) && Date.now() - seenAt < 120000;
 }
 
+const localOrderFiles = new Map();
+
 async function printFile(order) {
   const { data: blob, error } = await db.storage.from('files').download(order.file_path);
   if (error) throw error;
+  if (/\.(?:xls[x]?|pptx?|rtf|txt)$/i.test(order.file_path)) {
+    const url = URL.createObjectURL(blob);
+    el('a', { href: url, download: order.file_name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return { manual: true };
+  }
   if (/\.docx?$/i.test(order.file_path)) {
+    if (window.printDeskAgent && window.printDeskAgent.isDesktop) {
+      const saved = await window.printDeskAgent.saveOrderFile({
+        orderId: order.id,
+        base64: await blobBase64(blob),
+        mimeType: /\.docx$/i.test(order.file_path)
+          ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          : 'application/msword',
+        fileName: order.file_name
+      });
+      localOrderFiles.set(order.id, saved.downloadPath);
+      return { manual: true, downloadPath: saved.downloadPath };
+    }
     const url = URL.createObjectURL(blob);
     el('a', { href: url, download: order.file_name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -199,15 +455,157 @@ async function printFile(order) {
   if (!['application/pdf', 'image/jpeg', 'image/png'].includes(mimeType)) {
     throw new Error('This file type is not supported by direct printing.');
   }
-  return window.printDeskAgent.printFile({
+  const result = await window.printDeskAgent.printFile({
+    orderId: order.id,
     base64: await blobBase64(blob),
     mimeType,
     fileName: order.file_name,
     printerName: order.printer_name,
+    pages: order.print_item?.pages || '',
     ...printOptions(order)
   });
+  if (result && result.downloadPath) localOrderFiles.set(order.id, result.downloadPath);
+  return result;
 }
-function card(o, onRender = () => {}) {
+function makeChatIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const outline = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  outline.setAttribute('d', 'M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2 1-4.1A7.5 7.5 0 1 1 20 11.5Z');
+  outline.setAttribute('fill', 'none');
+  outline.setAttribute('stroke', 'currentColor');
+  outline.setAttribute('stroke-width', '1.8');
+  outline.setAttribute('stroke-linecap', 'round');
+  outline.setAttribute('stroke-linejoin', 'round');
+  svg.append(outline);
+  return svg;
+}
+
+function createOwnerThreadDialog(shopName, ownerId) {
+  const dialog = el('dialog', { className: 'order-chat-dialog', 'aria-labelledby': 'order-chat-title' });
+  const title = el('h2', { id: 'order-chat-title' });
+  const orderDetails = el('p', { className: 'order-chat-details' });
+  const messages = el('div', { className: 'order-chat-messages', role: 'log', 'aria-live': 'polite' });
+  const feedback = el('p', { className: 'order-chat-feedback', 'aria-live': 'polite' });
+  const input = el('input', { type: 'text', maxLength: 2000, placeholder: 'Message the customer', 'aria-label': 'Message the customer' });
+  const form = el('form', { className: 'order-chat-compose' }, input, el('button', {}, 'Send'));
+  const close = el('button', {
+    type: 'button',
+    className: 'order-chat-close alt',
+    'aria-label': 'Close conversation',
+    onclick: () => dialog.close()
+  }, 'Close');
+  let activeOrder;
+  let refreshTimer;
+  let refreshing = false;
+  let seenMessages = new Set();
+
+  dialog.append(
+    el('header', { className: 'order-chat-header' },
+      el('div', {}, title, orderDetails),
+      close),
+    messages,
+    feedback,
+    form
+  );
+  document.body.append(dialog);
+
+  const renderMessage = message => {
+    if (seenMessages.has(message.id)) return false;
+    seenMessages.add(message.id);
+    messages.querySelector('.order-chat-empty')?.remove();
+    const sentByOwner = message.sender_id === ownerId;
+    messages.append(el('article', { className: `order-chat-message${sentByOwner ? ' sent' : ''}` },
+      el('span', { className: 'order-chat-sender' }, sentByOwner ? 'You' : activeOrder.customer_name),
+      el('p', {}, message.body),
+      el('time', {}, new Date(message.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))));
+    return true;
+  };
+
+  const refresh = async () => {
+    if (!activeOrder || !dialog.open || refreshing) return;
+    const threadOrder = activeOrder;
+    refreshing = true;
+    try {
+      const { data, error } = await db.from('order_messages')
+        .select('id,sender_id,body,created_at')
+        .eq('order_id', threadOrder.id)
+        .order('created_at', { ascending: true })
+        .limit(100);
+      if (error) throw error;
+      if (activeOrder !== threadOrder) return;
+      const newMessages = (data || []).reduce((count, message) => count + (renderMessage(message) ? 1 : 0), 0);
+      if (!messages.children.length) {
+        messages.append(el('p', { className: 'order-chat-empty' }, 'This conversation is ready. Send a message to the customer.'));
+      } else {
+        messages.querySelector('.order-chat-empty')?.remove();
+      }
+      if (newMessages) messages.scrollTop = messages.scrollHeight;
+      feedback.textContent = '';
+    } catch (error) {
+      console.error(`Could not load the PrintDesk conversation for order ${threadOrder.id}:`, error);
+      feedback.textContent = error.message || 'Could not load this conversation.';
+    } finally {
+      refreshing = false;
+      if (activeOrder && dialog.open) refreshTimer = setTimeout(refresh, document.hidden ? 15000 : 6000);
+    }
+  };
+  dialog.addEventListener('close', () => {
+    activeOrder = null;
+    clearTimeout(refreshTimer);
+  });
+
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const body = input.value.trim();
+    if (!body || !activeOrder) return input.focus();
+    const threadOrder = activeOrder;
+    const submit = form.querySelector('button');
+    submit.disabled = true;
+    feedback.textContent = '';
+    try {
+      const { data, error } = await db.from('order_messages')
+        .insert({ order_id: threadOrder.id, body })
+        .select('id,sender_id,body,created_at')
+        .single();
+      if (error) throw error;
+      if (!data) throw new Error('The message was not returned after sending.');
+      if (activeOrder !== threadOrder) return;
+      renderMessage(data);
+      messages.scrollTop = messages.scrollHeight;
+      input.value = '';
+    } catch (error) {
+      console.error(`Could not send a PrintDesk message for order ${threadOrder.id}:`, error);
+      feedback.textContent = error.message || 'Message could not be sent. Try again.';
+    } finally {
+      submit.disabled = false;
+      input.focus();
+    }
+  };
+
+  return {
+    open(order) {
+      activeOrder = order;
+      seenMessages = new Set();
+      messages.replaceChildren();
+      title.textContent = `Chat with ${order.customer_name}`;
+      orderDetails.textContent = `${order.file_name} · ${order.phone} · ${shopName}`;
+      feedback.textContent = '';
+      if (!dialog.open) dialog.showModal();
+      clearTimeout(refreshTimer);
+      refresh();
+      input.focus();
+    },
+    close() {
+      activeOrder = null;
+      clearTimeout(refreshTimer);
+      if (dialog.open) dialog.close();
+    }
+  };
+}
+
+function card(o, onRender = () => {}, openConversation = () => {}) {
   const updateOrder = async (values, expectedStatus = o.status) => {
     let update = db.from('orders').update(values).eq('id', o.id);
     if (expectedStatus) update = update.eq('status', expectedStatus);
@@ -215,7 +613,7 @@ function card(o, onRender = () => {}) {
     if (error) throw error;
     if (!data) throw new Error('This order has already been updated. Refresh the order list.');
     Object.assign(o, values);
-    const updatedCard = card(o, onRender);
+    const updatedCard = card(o, onRender, openConversation);
     box.replaceWith(updatedCard);
     onRender(o, updatedCard);
   };
@@ -223,6 +621,10 @@ function card(o, onRender = () => {}) {
   const canApprove = o.status === 'Received';
   const isWordFile = /\.docx?$/i.test(o.file_path);
   const desktopAgent = Boolean(window.printDeskAgent && window.printDeskAgent.isDesktop);
+  const localFilePath = localOrderFiles.get(o.id)
+    || (desktopAgent && ['Sent to printer', 'Manual print required'].includes(o.status)
+      ? `PrintDesk\\Orders\\${o.id}`
+      : '');
   const statusClass = {
     'Received': 'review',
     'Approved': 'working',
@@ -233,21 +635,42 @@ function card(o, onRender = () => {}) {
     'Declined': 'declined'
   }[o.status] || 'review';
   const finish = async status => {
-    await updateOrder({ status });
-    const { error } = await db.storage.from('files').remove([o.file_path]);
+    await updateOrder({ status, print_error: null });
+    const filePaths = Array.isArray(o.print_items) && o.print_items.length
+      ? [...new Set(o.print_items.map(item => item.file_path).filter(Boolean))]
+      : [o.file_path];
+    const { error } = await db.storage.from('files').remove(filePaths);
     if (error) throw error;
   };
   const feedback = el('p', { className: 'order-feedback', 'aria-live': 'polite' });
   const extension = (o.file_name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
   const orderInfo = el('div', { className: 'order-file-name' }, o.file_name);
+  const printItems = Array.isArray(o.print_items) ? o.print_items : [];
   const box = el('div', { className: 'card order-card' },
     el('div', { className: 'order-card-heading' },
       el('span', { className: 'file-type-mark', 'aria-hidden': 'true' }, extension),
       el('div', { className: 'order-card-title' }, orderInfo,
         el('span', { className: 'order-customer' }, `${o.customer_name} · ${o.phone}`)),
-      el('span', { className: `status-pill status-${statusClass}` }, o.status)),
+      el('span', { className: `status-pill status-${statusClass}` }, o.status),
+      el('button', {
+        type: 'button',
+        className: 'order-chat-button',
+        'aria-label': `Open chat with ${o.customer_name} about ${o.file_name}`,
+        onclick: () => openConversation(o)
+      }, makeChatIcon(), el('span', {}, 'Chat'))),
     el('div', { className: 'order-printer' }, `Printer: ${o.printer_name || 'Choose a printer before approving'}`),
+    ...(printItems.length ? [
+      el('div', { className: 'order-document-list' },
+        ...printItems.map(item => el('div', { className: 'order-document-item' },
+          el('strong', {}, item.file_name),
+          el('span', {}, `${item.size || 'A4'} · ${item.copies || 1} copy${Number(item.copies) === 1 ? '' : 'ies'} · ${item.color === 'bw' ? 'Black & white' : 'Colour'}${item.pages ? ` · Pages ${item.pages}` : ''}`))))
+    ] : []),
+    ...(Number(o.estimated_total) > 0
+      ? [el('div', { className: 'order-estimated-total' }, `Estimated total: ${Number(o.estimated_total).toFixed(2)}`)]
+      : []),
     ...o.answers.map(a => el('div', { className: 'msg me' }, `${a.q} ${a.a}`)),
+    ...(o.print_error ? [el('p', { className: 'order-print-error', role: 'alert' }, `Print failed: ${o.print_error}`)] : []),
+    ...(localFilePath ? [el('p', { className: 'order-local-file' }, `Local copy saved: Downloads\\${localFilePath}`)] : []),
     ...(o.status === 'Approved' ? [el('p', { className: 'order-feedback' }, 'Approved. Waiting for the shop computer to send this job to the printer.')] : []),
     ...(o.status === 'Printing' ? [el('p', { className: 'order-feedback' }, 'PrintDesk is sending the approved job to the printer…')] : []),
     ...(o.status === 'Sent to printer' ? [el('p', { className: 'order-feedback' }, 'Sent to the printer. Check the output before marking it ready.')] : []),
@@ -270,7 +693,7 @@ function card(o, onRender = () => {}) {
               if (!printerListIsFresh() || !readyPrinterNames().includes(printerName)) {
                 throw new Error('The printer list is no longer current. Wait for the shop computer to reconnect.');
               }
-              await updateOrder({ printer_name: printerName, status: 'Approved' }, 'Received');
+              await updateOrder({ printer_name: printerName, status: 'Approved', print_error: null }, 'Received');
             } catch (error) {
               console.error('Could not approve the PrintDesk order:', error);
               feedback.textContent = error.message || 'Could not approve this order.';
@@ -287,7 +710,10 @@ function card(o, onRender = () => {}) {
       ...(o.status === 'Manual print required' && desktopAgent ? [el('button', {
         onclick: async () => {
           try {
-            await printFile(o);
+            const saved = await printFile(o);
+            feedback.textContent = saved.downloadPath
+              ? `Downloaded to Downloads\\${saved.downloadPath}. Open the file in Word to print it.`
+              : 'File downloaded.';
           } catch (error) {
             console.error('Could not download the PrintDesk Word file:', error);
             feedback.textContent = error.message || 'Could not download the file.';
@@ -317,7 +743,7 @@ async function processApprovedJobs() {
   processingApprovedJobs = true;
   try {
     const { data: orders, error } = await db.from('orders')
-      .select('id,customer_name,phone,file_name,file_path,printer_name,status,answers,created_at')
+      .select('id,customer_name,phone,file_name,file_path,printer_name,status,answers,print_items,created_at')
       .eq('shop_id', shop.id)
       .eq('status', 'Approved')
       .order('created_at', { ascending: true })
@@ -336,11 +762,23 @@ async function processApprovedJobs() {
 
       let result;
       try {
-        result = await printFile(order);
+        const printItems = Array.isArray(order.print_items) && order.print_items.length
+          ? order.print_items
+          : [{ file_path: order.file_path, file_name: order.file_name }];
+        result = { manual: false };
+        for (const item of printItems) {
+          const itemResult = await printFile({
+            ...order,
+            file_path: item.file_path,
+            file_name: item.file_name,
+            print_item: item
+          });
+          if (itemResult && itemResult.manual) result.manual = true;
+        }
       } catch (printError) {
         console.error(`Could not print PrintDesk order ${order.id}:`, printError);
         const { error: resetError } = await db.from('orders')
-          .update({ status: 'Received' })
+          .update({ status: 'Received', print_error: String(printError.message || printError).slice(0, 500) })
           .eq('id', order.id)
           .eq('status', 'Printing');
         if (resetError) console.error('Could not restore the failed PrintDesk order:', resetError);
@@ -349,7 +787,7 @@ async function processApprovedJobs() {
 
       const status = result && result.manual ? 'Manual print required' : 'Sent to printer';
       const { error: completeError } = await db.from('orders')
-        .update({ status })
+        .update({ status, print_error: null })
         .eq('id', order.id)
         .eq('status', 'Printing');
       if (completeError) {
@@ -366,9 +804,90 @@ async function processApprovedJobs() {
 
 function dashboard() {
   $('main').className = 'dashboard';
+  $('main').style.width = '';
   $('title').textContent = shop.name;
   const ownerInboxMode = new URLSearchParams(location.search).get('view') === 'orders';
   const desktopAgent = Boolean(window.printDeskAgent && window.printDeskAgent.isDesktop);
+  const threadDialog = createOwnerThreadDialog(shop.name, shop.owner);
+  const notificationButton = el('button', { type: 'button', className: 'order-notification-enable' }, 'Enable alerts');
+  const notificationStatus = el('span', { className: 'order-notification-status', 'aria-live': 'polite' });
+  if (desktopAgent && window.printDeskAgent.notifyOrder) {
+    notificationButton.textContent = 'Windows alerts on';
+    notificationButton.disabled = true;
+    notificationStatus.textContent = 'Windows will notify you about new orders while PrintDesk is running.';
+  } else if (!('Notification' in window)) notificationButton.hidden = true;
+  else if (Notification.permission === 'granted') {
+    notificationButton.textContent = 'Alerts enabled';
+    notificationStatus.textContent = 'New orders can notify this device.';
+  }
+  notificationButton.onclick = async () => {
+    try {
+      const permission = await Notification.requestPermission();
+      notificationButton.textContent = permission === 'granted' ? 'Alerts enabled' : 'Allow alerts in browser settings';
+      notificationStatus.textContent = permission === 'granted'
+        ? 'New orders can notify this device.'
+        : 'In-app order alerts will still appear while this page is open.';
+    } catch (error) {
+      console.error('Could not enable PrintDesk notifications:', error);
+      notificationStatus.textContent = error.message || 'Could not enable notifications.';
+    }
+  };
+  const alertTitle = el('strong', {});
+  const alertDetails = el('span', {});
+  const alertOpenButton = el('button', { type: 'button', className: 'order-alert-open' }, makeChatIcon(), 'Open order chat');
+  const alertDismissButton = el('button', {
+    type: 'button',
+    className: 'order-alert-dismiss',
+    'aria-label': 'Dismiss new order alert',
+    onclick: () => { orderAlert.hidden = true; }
+  }, '×');
+  const orderAlert = el('aside', { className: 'new-order-alert', role: 'alert', 'aria-live': 'assertive', hidden: true },
+    el('span', { className: 'order-alert-icon', 'aria-hidden': 'true' }, makeChatIcon()),
+    el('div', { className: 'order-alert-copy' }, alertTitle, alertDetails),
+    alertOpenButton,
+    alertDismissButton);
+  let latestAlertOrder;
+  alertOpenButton.onclick = () => {
+    if (!latestAlertOrder) return;
+    orderAlert.hidden = true;
+    ordersById.get(latestAlertOrder.id)?.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    threadDialog.open(latestAlertOrder);
+  };
+  document.body.append(orderAlert);
+  const notifyNewOrder = (order, count = 1) => {
+    latestAlertOrder = order;
+    alertTitle.textContent = count > 1 ? `${count} new print orders` : `New order from ${order.customer_name}`;
+    alertDetails.textContent = count > 1
+      ? `Latest: ${order.customer_name} · ${order.file_name}`
+      : `${order.file_name} · ${order.phone}`;
+    orderAlert.hidden = false;
+    if (desktopAgent && window.printDeskAgent.notifyOrder) {
+      window.printDeskAgent.notifyOrder({
+        id: order.id,
+        shopName: shop.name,
+        customerName: count > 1 ? `${count} new orders` : order.customer_name,
+        fileName: count > 1 ? `Latest: ${order.file_name}` : order.file_name
+      }).catch(error => {
+        console.error('Could not show a Windows PrintDesk order notification:', error);
+      });
+    } else if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        const systemNotification = new Notification(`New order · ${shop.name}`, {
+          body: count > 1
+            ? `${count} new orders. Latest: ${order.customer_name} sent ${order.file_name}`
+            : `${order.customer_name} sent ${order.file_name}`,
+          icon: './icon-192.png',
+          tag: `printdesk-order-${order.id}`
+        });
+        systemNotification.onclick = () => {
+          window.focus();
+          threadDialog.open(order);
+        };
+      } catch (error) {
+        console.error('Could not show a PrintDesk system notification:', error);
+      }
+    }
+  };
   let savedAppUrl = '';
   if (!PUBLIC_APP_URL && location.protocol === 'file:') {
     try {
@@ -392,6 +911,13 @@ function dashboard() {
   const ownerQr = el('div', { className: 'qr-code', id: 'owner-qr' });
   const questions = el('textarea', { rows: 6, value: toText(shop.questions) });
   const ordersById = new Map();
+  if (desktopAgent && window.printDeskAgent.onOpenOrderChat) {
+    window.printDeskAgent.onOpenOrderChat(orderId => {
+      const entry = ordersById.get(orderId);
+      if (entry) threadDialog.open(entry.order);
+    });
+  }
+  let initialOrderLoadComplete = false;
   const list = el('div', { className: 'orders-list' });
   const status = el('p', { className: 'orders-status', 'aria-live': 'polite' }, 'Loading your order queue…');
   const empty = el('div', { className: 'card empty-state' },
@@ -412,7 +938,9 @@ function dashboard() {
   const metrics = {
     review: el('strong', {}, '0'),
     working: el('strong', {}, '0'),
-    pickup: el('strong', {}, '0')
+    pickup: el('strong', {}, '0'),
+    queue: el('strong', {}, '0'),
+    wait: el('strong', {}, '0 min')
   };
   const metricCard = (key, label, note) => el('article', { className: `metric-card metric-${key}` },
     el('span', { className: 'metric-label' }, label),
@@ -421,7 +949,9 @@ function dashboard() {
   const metricGrid = el('section', { className: 'metric-grid', 'aria-label': 'Order overview' },
     metricCard('review', 'Needs review', 'Waiting for your approval'),
     metricCard('working', 'In progress', 'Approved or printing now'),
-    metricCard('pickup', 'Ready for pickup', 'Finished orders'));
+    metricCard('pickup', 'Ready for pickup', 'Finished orders'),
+    metricCard('queue', 'In the queue', 'Waiting or being processed'),
+    metricCard('wait', 'Estimated wait', 'Based on the shop average'));
   const refreshOrderView = () => {
     const query = searchOrders.value.trim().toLowerCase();
     const filter = orderFilter.value;
@@ -429,11 +959,13 @@ function dashboard() {
     let reviewCount = 0;
     let workingCount = 0;
     let pickupCount = 0;
+    let queueCount = 0;
     ordersById.forEach(entry => {
       const order = entry.order;
       if (order.status === 'Received') reviewCount += 1;
       if (['Approved', 'Printing'].includes(order.status)) workingCount += 1;
       if (order.status === 'Ready for pickup') pickupCount += 1;
+      if (['Received', 'Approved', 'Printing', 'Sent to printer'].includes(order.status)) queueCount += 1;
       const category = order.status === 'Received' ? 'review'
         : ['Approved', 'Printing'].includes(order.status) ? 'working'
           : order.status === 'Ready for pickup' ? 'pickup'
@@ -448,6 +980,9 @@ function dashboard() {
     metrics.review.textContent = String(reviewCount);
     metrics.working.textContent = String(workingCount);
     metrics.pickup.textContent = String(pickupCount);
+    metrics.queue.textContent = String(queueCount);
+    const averageMinutes = Number(shop.minutes_per_order) || 5;
+    metrics.wait.textContent = queueCount ? `${Math.max(averageMinutes, queueCount * averageMinutes)} min` : 'No wait';
     status.textContent = ordersById.size
       ? `Showing ${visible} of ${ordersById.size} recent orders · refreshes automatically`
       : 'Your order queue refreshes automatically.';
@@ -459,10 +994,14 @@ function dashboard() {
   searchOrders.addEventListener('input', refreshOrderView);
   orderFilter.addEventListener('change', refreshOrderView);
   const orderToolbar = el('div', { className: 'order-toolbar' }, searchOrders, orderFilter);
+  const orderHeaderActions = el('div', { className: 'order-header-actions' },
+    notificationButton,
+    el('span', { className: 'queue-live' }, el('span', { 'aria-hidden': 'true' }), 'Live'));
   const ordersSection = el('section', { className: 'orders-section' },
     el('div', { className: 'orders-header' },
       el('div', {}, el('span', { className: 'eyebrow' }, 'LIVE QUEUE'), el('h2', {}, ownerInboxMode ? 'Incoming print requests' : 'Orders')),
-      el('span', { className: 'queue-live' }, el('span', { 'aria-hidden': 'true' }), 'Live')),
+      orderHeaderActions),
+    notificationStatus,
     orderToolbar, status, empty, list);
   const printerStatus = el('p', { className: 'printer-status', 'aria-live': 'polite' });
   const printerList = el('div', { className: 'printer-list' });
@@ -543,6 +1082,24 @@ function dashboard() {
       el('span', { className: 'printer-pulse', 'aria-hidden': 'true' })),
     printerStatus, printerList,
     el('p', { className: 'printer-help' }, 'Choose the printer for each order when you approve it. The shop computer sends approved jobs to that printer.'));
+  let shopLogoUrl = '';
+  if (shop.logo_path) {
+    const { data } = db.storage.from('shop-logos').getPublicUrl(shop.logo_path);
+    shopLogoUrl = data.publicUrl;
+  }
+  const settingsCard = el('section', { className: 'card shop-settings-card' },
+    el('div', { className: 'shop-settings-profile' },
+      shopLogoUrl
+        ? el('img', { className: 'shop-settings-logo', src: shopLogoUrl, alt: `${shop.name} logo` })
+        : el('span', { className: 'shop-settings-logo shop-settings-logo-empty' }, shop.name.slice(0, 1).toUpperCase()),
+      el('div', {},
+        el('span', { className: 'eyebrow' }, 'SHOP PROFILE'),
+        el('h2', {}, shop.name),
+        el('p', {}, `${Object.keys(shop.print_settings || {}).length} sheet size${Object.keys(shop.print_settings || {}).length === 1 ? '' : 's'} configured · ${shop.minutes_per_order || 5} min average`))),
+    el('div', { className: 'shop-settings-sizes' },
+      ...Object.entries(shop.print_settings || {}).map(([size, prices]) =>
+        el('span', { className: 'settings-size-chip' }, `${size} · B&W ${prices.bw} · Colour ${prices.color}`))),
+    el('button', { type: 'button', className: 'alt', onclick: shopOnboarding }, 'Edit shop setup'));
   const downloadCard = el('section', { className: 'card companion-download-card' },
     el('div', { className: 'download-icon', 'aria-hidden': 'true' }, '↓'),
     el('div', {}, el('h2', {}, 'Set up the shop computer'),
@@ -570,6 +1127,7 @@ function dashboard() {
       dashboardHero,
       metricGrid,
       printerCard,
+      settingsCard,
     ...(!desktopAgent ? [downloadCard] : []),
       ordersSection,
       el('section', { className: 'card qr-access' },
@@ -649,6 +1207,7 @@ function dashboard() {
     existing.element = element;
     existing.status = order.status;
     existing.printerName = order.printer_name;
+    existing.printError = order.print_error;
     refreshOrderView();
   };
   if (!desktopAgent) {
@@ -674,7 +1233,7 @@ function dashboard() {
         if (previousNames !== readyPrinterNames().join('\n') || previousSeenAt !== shop.printer_agent_seen_at) {
           ordersById.forEach(existing => {
             if (existing.order.status !== 'Received') return;
-            const orderCard = card(existing.order, onOrderRender);
+            const orderCard = card(existing.order, onOrderRender, threadDialog.open);
             existing.element.replaceWith(orderCard);
             existing.element = orderCard;
           });
@@ -692,31 +1251,37 @@ function dashboard() {
   (async function poll() {
     try {
       const { data, error } = await db.from('orders')
-        .select('id,customer_name,phone,file_name,file_path,printer_name,status,answers,created_at')
+        .select('id,customer,customer_name,phone,file_name,file_path,printer_name,status,print_error,answers,print_items,estimated_total,created_at')
         .eq('shop_id', shop.id)
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
-      (data || []).reverse().forEach(o => {
+      const newOrders = [];
+      (data || []).slice().reverse().forEach(o => {
         const existing = ordersById.get(o.id);
         if (!existing) {
-          const orderCard = card(o, onOrderRender);
+          const orderCard = card(o, onOrderRender, threadDialog.open);
           ordersById.set(o.id, {
             order: o,
             element: orderCard,
             status: o.status,
-            printerName: o.printer_name
+            printerName: o.printer_name,
+            printError: o.print_error
           });
-          list.append(orderCard);
-        } else if (existing.status !== o.status || existing.printerName !== o.printer_name) {
+          list.prepend(orderCard);
+          if (initialOrderLoadComplete) newOrders.push(o);
+        } else if (existing.status !== o.status || existing.printerName !== o.printer_name || existing.printError !== o.print_error) {
           Object.assign(existing.order, o);
-          const orderCard = card(existing.order, onOrderRender);
+          const orderCard = card(existing.order, onOrderRender, threadDialog.open);
           existing.element.replaceWith(orderCard);
           existing.element = orderCard;
           existing.status = o.status;
           existing.printerName = o.printer_name;
+          existing.printError = o.print_error;
         }
       });
+      if (initialOrderLoadComplete && newOrders.length) notifyNewOrder(newOrders[newOrders.length - 1], newOrders.length);
+      initialOrderLoadComplete = true;
       refreshOrderView();
     } catch (error) {
       console.error('Could not refresh PrintDesk orders:', error);
@@ -736,7 +1301,7 @@ async function start() {
     const session = sessionData.session;
     if (!session || session.user.is_anonymous) return login();
     const { data, error } = await db.from('shops')
-      .select('id,name,slug,questions,printers,printer_agent_seen_at')
+      .select('id,owner,name,slug,questions,printers,printer_agent_seen_at,print_settings,logo_path,onboarding_completed,minutes_per_order')
       .eq('owner', session.user.id).maybeSingle();
     if (error) throw error;
     shop = data;
@@ -747,6 +1312,8 @@ async function start() {
       el('button', { onclick: start }, 'Try again')));
     return;
   }
-  shop ? dashboard() : createShop();
+  if (!shop) createShop();
+  else if (!shop.onboarding_completed || !shop.print_settings || !Object.keys(shop.print_settings).length) shopOnboarding();
+  else dashboard();
 }
 start();
