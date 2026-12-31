@@ -473,8 +473,8 @@ function makeChatIcon() {
   return svg;
 }
 
-function createOwnerThreadDialog(shopName, ownerId) {
-  const dialog = el('dialog', { className: 'order-chat-dialog', 'aria-labelledby': 'order-chat-title' });
+function createOwnerThreadPanel(shopName, ownerId, onClose) {
+  const panel = el('section', { className: 'order-chat-panel', 'aria-labelledby': 'order-chat-title', hidden: true });
   const title = el('h2', { id: 'order-chat-title' });
   const orderDetails = el('p', { className: 'order-chat-details' });
   const messages = el('div', { className: 'order-chat-messages', role: 'log', 'aria-live': 'polite' });
@@ -485,14 +485,20 @@ function createOwnerThreadDialog(shopName, ownerId) {
     type: 'button',
     className: 'order-chat-close alt',
     'aria-label': 'Close conversation',
-    onclick: () => dialog.close()
-  }, 'Close');
+    onclick: onClose
+  }, 'Back to orders');
+  panel.setAttribute('aria-labelledby', title.id);
+  close.setAttribute('aria-label', 'Back to orders');
+  messages.setAttribute('role', 'log');
+  messages.setAttribute('aria-live', 'polite');
+  feedback.setAttribute('aria-live', 'polite');
+  input.setAttribute('aria-label', 'Message the customer');
   let activeOrder;
   let refreshTimer;
   let refreshing = false;
   let seenMessages = new Set();
 
-  dialog.append(
+  panel.append(
     el('header', { className: 'order-chat-header' },
       el('div', {}, title, orderDetails),
       close),
@@ -500,8 +506,6 @@ function createOwnerThreadDialog(shopName, ownerId) {
     feedback,
     form
   );
-  document.body.append(dialog);
-
   const renderMessage = message => {
     if (seenMessages.has(message.id)) return false;
     seenMessages.add(message.id);
@@ -515,7 +519,7 @@ function createOwnerThreadDialog(shopName, ownerId) {
   };
 
   const refresh = async () => {
-    if (!activeOrder || !dialog.open || refreshing) return;
+    if (!activeOrder || panel.hidden || refreshing) return;
     const threadOrder = activeOrder;
     refreshing = true;
     try {
@@ -539,13 +543,9 @@ function createOwnerThreadDialog(shopName, ownerId) {
       feedback.textContent = error.message || 'Could not load this conversation.';
     } finally {
       refreshing = false;
-      if (activeOrder && dialog.open) refreshTimer = setTimeout(refresh, document.hidden ? 15000 : 6000);
+      if (activeOrder && !panel.hidden) refreshTimer = setTimeout(refresh, document.hidden ? 15000 : 6000);
     }
   };
-  dialog.addEventListener('close', () => {
-    activeOrder = null;
-    clearTimeout(refreshTimer);
-  });
 
   form.onsubmit = async event => {
     event.preventDefault();
@@ -576,6 +576,7 @@ function createOwnerThreadDialog(shopName, ownerId) {
   };
 
   return {
+    element: panel,
     open(order) {
       activeOrder = order;
       seenMessages = new Set();
@@ -583,7 +584,7 @@ function createOwnerThreadDialog(shopName, ownerId) {
       title.textContent = `Chat with ${order.customer_name}`;
       orderDetails.textContent = `${order.file_name} · ${order.phone} · ${shopName}`;
       feedback.textContent = '';
-      if (!dialog.open) dialog.showModal();
+      panel.hidden = false;
       clearTimeout(refreshTimer);
       refresh();
       input.focus();
@@ -591,7 +592,7 @@ function createOwnerThreadDialog(shopName, ownerId) {
     close() {
       activeOrder = null;
       clearTimeout(refreshTimer);
-      if (dialog.open) dialog.close();
+      panel.hidden = true;
     }
   };
 }
@@ -797,9 +798,12 @@ function dashboard() {
   $('main').className = 'dashboard';
   $('main').style.width = '';
   $('title').textContent = shop.name;
-  const ownerInboxMode = new URLSearchParams(location.search).get('view') === 'orders';
+  const legacyInboxMode = new URLSearchParams(location.search).get('view') === 'orders';
   const desktopAgent = Boolean(window.printDeskAgent && window.printDeskAgent.isDesktop);
-  const threadDialog = createOwnerThreadDialog(shop.name, shop.owner);
+  let routeTo = () => {};
+  let clearOrderSelection = () => {};
+  let openOrderConversation = () => {};
+  const threadPanel = createOwnerThreadPanel(shop.name, shop.owner, () => clearOrderSelection());
   const notificationButton = el('button', { type: 'button', className: 'order-notification-enable' }, 'Enable alerts');
   const notificationStatus = el('span', { className: 'order-notification-status', 'aria-live': 'polite' });
   if (desktopAgent && window.printDeskAgent.notifyOrder) {
@@ -841,8 +845,7 @@ function dashboard() {
   alertOpenButton.onclick = () => {
     if (!latestAlertOrder) return;
     orderAlert.hidden = true;
-    ordersById.get(latestAlertOrder.id)?.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    threadDialog.open(latestAlertOrder);
+    openOrderConversation(latestAlertOrder);
   };
   document.body.append(orderAlert);
   const notifyNewOrder = (order, count = 1) => {
@@ -872,7 +875,7 @@ function dashboard() {
         });
         systemNotification.onclick = () => {
           window.focus();
-          threadDialog.open(order);
+          openOrderConversation(order);
         };
       } catch (error) {
         console.error('Could not show a PrintDesk system notification:', error);
@@ -893,7 +896,7 @@ function dashboard() {
   if (baseUrl) {
     try {
       customerLink = new URL(`chat.html?s=${encodeURIComponent(shop.slug)}`, baseUrl).href;
-      ownerLink = new URL('index.html?view=orders', baseUrl).href;
+      ownerLink = new URL('index.html#orders', baseUrl).href;
     } catch (error) {
       console.error('The configured PrintDesk app URL is invalid:', error);
     }
@@ -902,18 +905,27 @@ function dashboard() {
   const ownerQr = el('div', { className: 'qr-code', id: 'owner-qr' });
   const questions = el('textarea', { rows: 6, value: toText(shop.questions) });
   const ordersById = new Map();
-  if (desktopAgent && window.printDeskAgent.onOpenOrderChat) {
-    window.printDeskAgent.onOpenOrderChat(orderId => {
-      const entry = ordersById.get(orderId);
-      if (entry) threadDialog.open(entry.order);
-    });
-  }
+  let selectedOrderId = '';
   let initialOrderLoadComplete = false;
-  const list = el('div', { className: 'orders-list' });
+  const list = el('div', { className: 'conversation-list', 'aria-label': 'Customer orders' });
+  list.setAttribute('aria-label', 'Customer orders');
   const status = el('p', { className: 'orders-status', 'aria-live': 'polite' }, 'Loading your order queue…');
   const empty = el('div', { className: 'card empty-state' },
     el('img', { className: 'empty-bot-avatar', src: './bot.svg', alt: '', 'aria-hidden': 'true' }),
     el('span', { className: 'empty-state-text' }, 'Your queue is clear. New customer orders will appear here.'));
+  list.append(empty);
+  const selectedOrderCard = el('div', { className: 'selected-order-card', hidden: true });
+  const conversationPlaceholder = el('div', { className: 'conversation-placeholder' },
+    el('span', { className: 'conversation-placeholder-icon', 'aria-hidden': 'true' }, '↗'),
+    el('strong', {}, 'Select an order'),
+    el('span', {}, 'Choose a customer from the list to review their print request and conversation.'));
+  const conversationPane = el('div', { className: 'conversation-detail' },
+    selectedOrderCard, conversationPlaceholder, threadPanel.element);
+  const conversationListPane = el('section', { className: 'conversation-list-pane', 'aria-label': 'Order conversations' },
+    el('h3', {}, 'Recent orders'), list);
+  conversationListPane.setAttribute('aria-label', 'Order conversations');
+  const queueLayout = el('div', { className: 'queue-conversations' },
+    conversationListPane, conversationPane);
   const searchOrders = el('input', {
     type: 'search',
     className: 'order-search',
@@ -926,6 +938,83 @@ function dashboard() {
     el('option', { value: 'working' }, 'In progress'),
     el('option', { value: 'pickup' }, 'Ready for pickup'),
     el('option', { value: 'closed' }, 'Closed'));
+  const conversationItem = entry => {
+    const order = entry.order;
+    const statusClass = {
+      'Received': 'review',
+      'Approved': 'working',
+      'Printing': 'working',
+      'Sent to printer': 'printed',
+      'Manual print required': 'printed',
+      'Ready for pickup': 'ready',
+      'Declined': 'declined'
+    }[order.status] || 'review';
+    const time = new Date(order.created_at);
+    const timeLabel = Number.isNaN(time.getTime())
+      ? ''
+      : time.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    const item = el('button', {
+      type: 'button',
+      className: 'conversation-item',
+      'aria-pressed': String(order.id === selectedOrderId),
+      onclick: () => selectOrder(order.id)
+    },
+    el('span', { className: 'conversation-avatar', 'aria-hidden': 'true' },
+      (order.customer_name || '?').trim().slice(0, 1).toUpperCase()),
+    el('span', { className: 'conversation-item-copy' },
+      el('span', { className: 'conversation-item-heading' },
+        el('strong', {}, order.customer_name || 'Customer'),
+        el('time', {}, timeLabel)),
+      el('span', { className: 'conversation-item-preview' }, order.file_name || 'Print request'),
+      el('span', { className: `conversation-item-status status-${statusClass}` }, order.status)));
+    item.setAttribute('aria-pressed', String(order.id === selectedOrderId));
+    item.classList.toggle('selected', order.id === selectedOrderId);
+    item.hidden = entry.hiddenByFilter;
+    return item;
+  };
+  const refreshConversationItem = entry => {
+    const item = conversationItem(entry);
+    if (entry.listItem && entry.listItem.isConnected) entry.listItem.replaceWith(item);
+    else list.append(item);
+    entry.listItem = item;
+  };
+  const selectOrder = orderId => {
+    const entry = ordersById.get(orderId);
+    if (!entry) return;
+    selectedOrderId = orderId;
+    queueLayout.classList.add('has-selection');
+    list.querySelectorAll('.conversation-item').forEach(item => {
+      const selected = item === entry.listItem;
+      item.classList.toggle('selected', selected);
+      item.setAttribute('aria-pressed', String(selected));
+    });
+    selectedOrderCard.replaceChildren(entry.element);
+    selectedOrderCard.hidden = false;
+    conversationPlaceholder.hidden = true;
+    threadPanel.open(entry.order);
+  };
+  clearOrderSelection = () => {
+    selectedOrderId = '';
+    threadPanel.close();
+    selectedOrderCard.replaceChildren();
+    selectedOrderCard.hidden = true;
+    conversationPlaceholder.hidden = false;
+    queueLayout.classList.remove('has-selection');
+    list.querySelectorAll('.conversation-item').forEach(item => {
+      item.classList.remove('selected');
+      item.setAttribute('aria-pressed', 'false');
+    });
+  };
+  openOrderConversation = order => {
+    routeTo('orders');
+    selectOrder(order.id);
+  };
+  if (desktopAgent && window.printDeskAgent.onOpenOrderChat) {
+    window.printDeskAgent.onOpenOrderChat(orderId => {
+      const entry = ordersById.get(orderId);
+      if (entry) openOrderConversation(entry.order);
+    });
+  }
   const metrics = {
     review: el('strong', {}, '0'),
     working: el('strong', {}, '0'),
@@ -965,8 +1054,9 @@ function dashboard() {
         || [order.customer_name, order.phone, order.file_name, order.printer_name]
           .some(value => typeof value === 'string' && value.toLowerCase().includes(query));
       const matchesFilter = filter === 'all' || filter === category;
-      entry.element.hidden = !matchesQuery || !matchesFilter;
-      if (!entry.element.hidden) visible += 1;
+      entry.hiddenByFilter = !matchesQuery || !matchesFilter;
+      entry.listItem.hidden = entry.hiddenByFilter;
+      if (!entry.hiddenByFilter) visible += 1;
     });
     metrics.review.textContent = String(reviewCount);
     metrics.working.textContent = String(workingCount);
@@ -990,10 +1080,10 @@ function dashboard() {
     el('span', { className: 'queue-live' }, el('span', { 'aria-hidden': 'true' }), 'Live'));
   const ordersSection = el('section', { className: 'orders-section' },
     el('div', { className: 'orders-header' },
-      el('div', {}, el('span', { className: 'eyebrow' }, 'LIVE QUEUE'), el('h2', {}, ownerInboxMode ? 'Incoming print requests' : 'Orders')),
+      el('div', {}, el('span', { className: 'eyebrow' }, 'LIVE QUEUE'), el('h2', {}, 'Order queue')),
       orderHeaderActions),
     notificationStatus,
-    orderToolbar, status, empty, list);
+    orderToolbar, status, queueLayout);
   const printerStatus = el('p', { className: 'printer-status', 'aria-live': 'polite' });
   const printerList = el('div', { className: 'printer-list' });
   let syncingPrinters = false;
@@ -1096,105 +1186,171 @@ function dashboard() {
     el('div', {}, el('h2', {}, 'Set up the shop computer'),
       el('p', {}, 'Install and open PrintDesk Companion on the Windows computer connected to your printers, then sign in with this shop account. Keep it running to report printers and receive approved jobs.')),
     el('a', { className: 'button-link', href: DESKTOP_DOWNLOAD_URL, download: true }, 'Download Windows companion'));
-  const inboxHeader = el('section', { className: 'owner-inbox-header' },
-    el('a', { className: 'dashboard-return', href: 'index.html' }, '← Shop dashboard & QR codes'),
-    el('div', { className: 'owner-inbox-title' },
-      el('img', { src: './bot.svg', alt: '', 'aria-hidden': 'true' }),
-      el('div', {}, el('span', { className: 'eyebrow' }, 'PRINTDESK ASSISTANT'),
-        el('h1', {}, `${shop.name} order inbox`),
-        el('span', { className: 'inbox-presence' }, el('span', { 'aria-hidden': 'true' }), 'Watching for new orders'))));
-  const inboxWelcome = el('div', { className: 'inbox-welcome' },
-    el('img', { src: './bot.svg', alt: '', 'aria-hidden': 'true' }),
-    el('div', { className: 'inbox-welcome-message' },
-      el('strong', {}, 'I’m here to help manage your print queue.'),
-      el('span', {}, 'When a request arrives, review the file and details, choose a printer, then approve or decline it.')));
-  ordersSection.id = 'orders';
-  if (ownerInboxMode) {
-    $('main').classList.add('owner-inbox-page');
-    ordersSection.classList.add('owner-inbox-orders');
-    show(inboxHeader, inboxWelcome, printerCard, ordersSection);
-  } else {
-    show(el('div', { className: 'dashboard-layout' },
-      el('aside', { className: 'dashboard-sidebar' },
-        el('a', { className: 'dashboard-side-brand', href: 'index.html' },
-          el('img', { src: 'icon.svg', alt: '' }), 'PrintDesk'),
-        el('span', { className: 'dashboard-side-caption' }, 'SHOP WORKSPACE'),
-        el('nav', { className: 'dashboard-nav', 'aria-label': 'Shop dashboard' },
-          el('a', { href: '#overview' }, 'Overview'),
-          el('a', { href: '#printers' }, 'Printers'),
-          el('a', { href: '#shop-settings' }, 'Shop settings'),
-          el('a', { href: '#orders' }, 'Order queue'),
-          el('a', { href: '#qr-access' }, 'Customer links')),
-        el('div', { className: 'dashboard-side-account' },
-          el('span', {}, 'SHOP ACCOUNT'),
-          el('strong', {}, shop.name))),
-      el('div', { className: 'dashboard-content' },
-      dashboardHero,
-      metricGrid,
-      printerCard,
-      settingsCard,
-      ...(!desktopAgent ? [downloadCard] : []),
-      ordersSection,
-      el('section', { className: 'card qr-access', id: 'qr-access' },
-      el('div', { className: 'section-heading' },
-        el('div', {}, el('span', { className: 'eyebrow' }, 'QUICK ACCESS'), el('h2', {}, 'Scan to open PrintDesk'))),
-      el('div', { className: 'qr-grid' },
-        el('article', { className: 'qr-panel' },
-          el('h3', {}, 'Customer orders'),
-          el('p', {}, 'Customers scan this code to submit a print request.'),
-          ...(customerLink ? [customerQr, el('a', { href: customerLink }, customerLink),
-            el('button', { disabled: true, onclick: () => {
-              const canvas = customerQr.querySelector('canvas');
-              if (canvas) el('a', { href: canvas.toDataURL(), download: shop.slug + '-customers-qr.png' }).click();
-            } }, 'Loading QR code…')] : [])),
-        el('article', { className: 'qr-panel owner-qr-panel' },
-          el('h3', {}, 'Owner phone app'),
-          el('p', {}, 'Scan to open your live order inbox. Use the dashboard link there to return to QR codes and shop settings.'),
-          ...(ownerLink ? [ownerQr, el('a', { href: ownerLink }, ownerLink),
-            el('button', { disabled: true, onclick: () => {
-              const canvas = ownerQr.querySelector('canvas');
-              if (canvas) el('a', { href: canvas.toDataURL(), download: shop.slug + '-owner-qr.png' }).click();
-            } }, 'Loading QR code…')] : []))),
-      ...(!customerLink || !ownerLink ? [
-        ...(desktopAgent ? [(() => {
-          const appUrl = el('input', {
-            type: 'url',
-            placeholder: 'https://your-site.example/',
-            value: savedAppUrl,
-            'aria-label': 'Deployed PrintDesk HTTPS base URL'
-          });
-          const note = el('p', { className: 'printer-help', 'aria-live': 'polite' },
-            'Enter the deployed HTTPS base URL (include the trailing slash for a project subpath) to create the two QR codes.');
-          const form = el('form', { className: 'app-url-form' }, appUrl,
-            el('button', { type: 'submit' }, 'Save site URL and create QR codes'), note);
-          form.onsubmit = event => {
-            event.preventDefault();
-            try {
-              const parsed = new URL(appUrl.value.trim());
-              if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname))) {
-                throw new Error('Use the deployed HTTPS URL so phones can open the PWAs securely.');
-              }
-              if (parsed.search || parsed.hash) throw new Error('Enter the site base URL without a query or fragment.');
-              parsed.pathname = parsed.pathname.endsWith('/') ? parsed.pathname : `${parsed.pathname}/`;
-              localStorage.setItem('printdeskAppUrl', parsed.href);
-              location.reload();
-            } catch (error) {
-              note.textContent = error.message || 'Enter a valid site URL.';
+  const qrAccess = el('section', { className: 'card qr-access', id: 'qr-access' },
+    el('div', { className: 'section-heading' },
+      el('div', {}, el('span', { className: 'eyebrow' }, 'QUICK ACCESS'), el('h2', {}, 'Customer links & QR codes'))),
+    el('div', { className: 'qr-grid' },
+      el('article', { className: 'qr-panel' },
+        el('h3', {}, 'Customer orders'),
+        el('p', {}, 'Share this link or QR code so customers can send print requests to your shop.'),
+        ...(customerLink ? [customerQr, el('a', { href: customerLink }, customerLink),
+          el('button', { disabled: true, onclick: () => {
+            const canvas = customerQr.querySelector('canvas');
+            if (canvas) el('a', { href: canvas.toDataURL(), download: shop.slug + '-customers-qr.png' }).click();
+          } }, 'Loading QR code…')] : [])),
+      el('article', { className: 'qr-panel owner-qr-panel' },
+        el('h3', {}, 'Owner order queue'),
+        el('p', {}, 'Open your live order queue on a phone or another device.'),
+        ...(ownerLink ? [ownerQr, el('a', { href: ownerLink }, ownerLink),
+          el('button', { disabled: true, onclick: () => {
+            const canvas = ownerQr.querySelector('canvas');
+            if (canvas) el('a', { href: canvas.toDataURL(), download: shop.slug + '-owner-qr.png' }).click();
+          } }, 'Loading QR code…')] : []))),
+    ...(!customerLink || !ownerLink ? [
+      ...(desktopAgent ? [(() => {
+        const appUrl = el('input', {
+          type: 'url',
+          placeholder: 'https://your-site.example/',
+          value: savedAppUrl,
+          'aria-label': 'Deployed PrintDesk HTTPS base URL'
+        });
+        const note = el('p', { className: 'printer-help', 'aria-live': 'polite' },
+          'Enter the deployed HTTPS base URL (include the trailing slash for a project subpath) to create the two QR codes.');
+        const form = el('form', { className: 'app-url-form' }, appUrl,
+          el('button', { type: 'submit' }, 'Save site URL and create QR codes'), note);
+        form.onsubmit = event => {
+          event.preventDefault();
+          try {
+            const parsed = new URL(appUrl.value.trim());
+            if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname))) {
+              throw new Error('Use the deployed HTTPS URL so phones can open the PWAs securely.');
             }
-          };
-          return form;
-        })()] : [
-          el('p', { className: 'printer-help' }, 'Set PUBLIC_APP_URL in config.js to your deployed HTTPS site before creating QR codes.')
-        ])
-      ] : [])),
-      el('details', { className: 'card' }, el('summary', {}, 'Bot questions'), el('p', {}, 'One per line. For buttons: Question | choice, choice'), questions,
-        el('button', { onclick: async () => { shop.questions = toList(questions.value); must(await db.from('shops').update({ questions: shop.questions }).eq('id', shop.id)); alert('Saved'); } }, 'Save')))));
+            if (parsed.search || parsed.hash) throw new Error('Enter the site base URL without a query or fragment.');
+            parsed.pathname = parsed.pathname.endsWith('/') ? parsed.pathname : `${parsed.pathname}/`;
+            localStorage.setItem('printdeskAppUrl', parsed.href);
+            location.reload();
+          } catch (error) {
+            note.textContent = error.message || 'Enter a valid site URL.';
+          }
+        };
+        return form;
+      })()] : [
+        el('p', { className: 'printer-help' }, 'Set PUBLIC_APP_URL in config.js to your deployed HTTPS site before creating QR codes.')
+      ])
+    ] : []));
+  const questionsSection = el('details', { className: 'card' },
+    el('summary', {}, 'Customer order questions'),
+    el('p', {}, 'One per line. For buttons: Question | choice, choice'),
+    questions,
+    el('button', { onclick: async () => {
+      try {
+        const nextQuestions = toList(questions.value);
+        const { error } = await db.from('shops').update({ questions: nextQuestions }).eq('id', shop.id);
+        if (error) throw error;
+        shop.questions = nextQuestions;
+        alert('Order questions saved.');
+      } catch (error) {
+        console.error('Could not save PrintDesk order questions:', error);
+        alert(error.message || 'Could not save order questions.');
+      }
+    } }, 'Save questions'));
+  const page = (pageId, ...children) => {
+    const node = el('section', { className: 'dashboard-page', hidden: true }, ...children);
+    node.dataset.dashboardPage = pageId;
+    return node;
+  };
+  const overviewPage = page('overview', dashboardHero, metricGrid);
+  const queuePage = page('orders', ordersSection);
+  const printerPage = page('printers', printerCard, ...(!desktopAgent ? [downloadCard] : []));
+  const settingsPage = page('settings', settingsCard, questionsSection);
+  const customerPage = page('customers', qrAccess);
+  const pages = new Map([
+    ['overview', overviewPage],
+    ['orders', queuePage],
+    ['customers', customerPage],
+    ['printers', printerPage],
+    ['settings', settingsPage]
+  ]);
+  const pageAliases = { 'qr-access': 'customers', 'shop-settings': 'settings' };
+  const currentPage = () => {
+    const pageId = location.hash.slice(1);
+    const normalized = pageAliases[pageId] || pageId;
+    return pages.has(normalized) ? normalized : 'overview';
+  };
+  const renderPage = pageId => {
+    const normalized = pageAliases[pageId] || pageId;
+    const target = pages.has(normalized) ? normalized : 'overview';
+    pages.forEach((node, key) => { node.hidden = key !== target; });
+    navigation.querySelectorAll('a').forEach(link => {
+      if ((pageAliases[link.dataset.pageLink] || link.dataset.pageLink) === target) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    $('main').dataset.activePage = target;
+  };
+  routeTo = pageId => {
+    const normalized = pageAliases[pageId] || pageId;
+    const target = pages.has(normalized) ? normalized : 'overview';
+    if (currentPage() === target && !new URLSearchParams(location.search).has('view')) {
+      renderPage(target);
+      return;
+    }
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.delete('view');
+    nextUrl.hash = target;
+    history.pushState(null, '', nextUrl);
+    renderPage(target);
+  };
+  const navigationLink = (pageId, label) => {
+    const link = el('a', { href: `#${pageId}` }, label);
+    link.dataset.pageLink = pageId;
+    return link;
+  };
+  const navigation = el('nav', { className: 'dashboard-nav', 'aria-label': 'Shop dashboard' },
+    navigationLink('overview', 'Overview'),
+    navigationLink('orders', 'Order queue'),
+    navigationLink('customers', 'Customer links'),
+    navigationLink('printers', 'Printers'),
+    navigationLink('settings', 'Shop settings'));
+  dashboardHero.querySelector('.hero-action').dataset.pageLink = 'orders';
+  const dashboardContent = el('div', { className: 'dashboard-content' },
+    overviewPage, queuePage, customerPage, printerPage, settingsPage);
+  const dashboardLayout = el('div', { className: 'dashboard-layout' },
+    el('aside', { className: 'dashboard-sidebar' },
+      el('a', { className: 'dashboard-side-brand', href: 'index.html#overview' },
+        el('img', { src: 'icon.svg', alt: '' }), 'PrintDesk'),
+      el('span', { className: 'dashboard-side-caption' }, 'SHOP WORKSPACE'),
+      navigation,
+      el('div', { className: 'dashboard-side-account' },
+        el('span', {}, 'SHOP ACCOUNT'),
+        el('strong', {}, shop.name))),
+    dashboardContent);
+  navigation.addEventListener('click', event => {
+    const link = event.target.closest('[data-page-link]');
+    if (!link) return;
+    event.preventDefault();
+    routeTo(link.dataset.pageLink);
+  });
+  dashboardContent.addEventListener('click', event => {
+    const link = event.target.closest('[data-page-link]');
+    if (!link) return;
+    event.preventDefault();
+    routeTo(link.dataset.pageLink);
+  });
+  window.addEventListener('popstate', () => renderPage(currentPage()));
+  window.addEventListener('hashchange', () => renderPage(currentPage()));
+  if (legacyInboxMode) {
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.delete('view');
+    nextUrl.hash = 'orders';
+    history.replaceState(null, '', nextUrl);
   }
-  if (!ownerInboxMode && customerLink && ownerLink) {
+  renderPage(currentPage());
+  show(dashboardLayout);
+  if (customerLink && ownerLink) {
     loadQRCode().then(QRCode => {
       new QRCode(customerQr, { text: customerLink, width: 220, height: 220 });
       new QRCode(ownerQr, { text: ownerLink, width: 220, height: 220 });
-      document.querySelectorAll('.qr-panel button').forEach(button => {
+      qrAccess.querySelectorAll('.qr-panel button').forEach(button => {
         button.textContent = 'Download QR';
         button.disabled = false;
       });
@@ -1202,7 +1358,7 @@ function dashboard() {
       console.error('Could not load the PrintDesk QR-code library:', error);
       customerQr.textContent = 'QR code unavailable. Share the customer link above instead.';
       ownerQr.textContent = 'QR code unavailable. Open the owner link above on your phone.';
-      document.querySelectorAll('.qr-panel button').forEach(button => button.remove());
+      qrAccess.querySelectorAll('.qr-panel button').forEach(button => button.remove());
     });
   }
   const onOrderRender = (order, element) => {
@@ -1212,6 +1368,7 @@ function dashboard() {
     existing.status = order.status;
     existing.printerName = order.printer_name;
     existing.printError = order.print_error;
+    refreshConversationItem(existing);
     refreshOrderView();
   };
   if (!desktopAgent) {
@@ -1237,7 +1394,7 @@ function dashboard() {
         if (previousNames !== readyPrinterNames().join('\n') || previousSeenAt !== shop.printer_agent_seen_at) {
           ordersById.forEach(existing => {
             if (existing.order.status !== 'Received') return;
-            const orderCard = card(existing.order, onOrderRender, threadDialog.open);
+            const orderCard = card(existing.order, onOrderRender, openOrderConversation);
             existing.element.replaceWith(orderCard);
             existing.element = orderCard;
           });
@@ -1264,19 +1421,21 @@ function dashboard() {
       (data || []).slice().reverse().forEach(o => {
         const existing = ordersById.get(o.id);
         if (!existing) {
-          const orderCard = card(o, onOrderRender, threadDialog.open);
-          ordersById.set(o.id, {
+          const entry = {
             order: o,
-            element: orderCard,
             status: o.status,
             printerName: o.printer_name,
-            printError: o.print_error
-          });
-          list.prepend(orderCard);
+            printError: o.print_error,
+            hiddenByFilter: false
+          };
+          ordersById.set(o.id, entry);
+          entry.element = card(o, onOrderRender, openOrderConversation);
+          entry.listItem = conversationItem(entry);
+          list.prepend(entry.listItem);
           if (initialOrderLoadComplete) newOrders.push(o);
         } else if (existing.status !== o.status || existing.printerName !== o.printer_name || existing.printError !== o.print_error) {
           Object.assign(existing.order, o);
-          const orderCard = card(existing.order, onOrderRender, threadDialog.open);
+          const orderCard = card(existing.order, onOrderRender, openOrderConversation);
           existing.element.replaceWith(orderCard);
           existing.element = orderCard;
           existing.status = o.status;
