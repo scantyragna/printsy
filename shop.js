@@ -21,7 +21,7 @@ function loadQRCode() {
 }
 
 function login() {
-  $('main').className = 'auth-page';
+  $('main').className = 'auth-page auth-wide';
   let mode = 'login';
   const heading = el('h2', {}, '');
   const identifier = el('input', { type: 'text', placeholder: 'Email or username', autocomplete: 'username', required: true });
@@ -132,7 +132,15 @@ function login() {
     render();
   };
   render();
-  show(form);
+  const intro = el('section', { className: 'auth-intro' },
+    el('span', { className: 'auth-intro-label' }, 'PRINTDESK FOR SHOPS'),
+    el('h1', {}, 'Your shop. Every job, under control.'),
+    el('p', {}, 'Receive customer files, configure each print, and keep orders moving from approval to pickup.'),
+    el('div', { className: 'auth-benefits' },
+      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Review documents and print settings before approval')),
+      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Route approved jobs to a local printer')),
+      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Share a live order link and QR code with customers'))));
+  show(el('div', { className: 'auth-layout' }, intro, form));
 }
 function createShop() {
   $('main').className = 'auth-page';
@@ -1058,7 +1066,7 @@ function dashboard() {
       : 'The Windows desktop app is offline. Customers cannot submit orders until it reconnects.';
     printerStatus.classList.toggle('offline', !fresh);
   }
-  const dashboardHero = el('section', { className: 'dashboard-hero' },
+  const dashboardHero = el('section', { className: 'dashboard-hero', id: 'overview' },
     el('div', { className: 'dashboard-hero-copy' },
       el('span', { className: 'hero-kicker' }, 'YOUR SHOP, IN MOTION'),
       el('h1', {}, `Good to see you, ${shop.name}.`),
@@ -1068,7 +1076,7 @@ function dashboard() {
       el('span', { className: 'paper-sheet paper-sheet-back' }),
       el('span', { className: 'paper-sheet paper-sheet-mid' }),
       el('span', { className: 'paper-sheet paper-sheet-front' }, el('i'), el('i'), el('i'))));
-  const printerCard = el('section', { className: 'card printer-card' },
+  const printerCard = el('section', { className: 'card printer-card', id: 'printers' },
     el('div', { className: 'section-heading' },
       el('div', {}, el('span', { className: 'eyebrow' }, 'LOCAL PRINTING'), el('h2', {}, 'Available printers')),
       el('span', { className: 'printer-pulse', 'aria-hidden': 'true' })),
@@ -1079,7 +1087,7 @@ function dashboard() {
     const { data } = db.storage.from('shop-logos').getPublicUrl(shop.logo_path);
     shopLogoUrl = data.publicUrl;
   }
-  const settingsCard = el('section', { className: 'card shop-settings-card' },
+  const settingsCard = el('section', { className: 'card shop-settings-card', id: 'shop-settings' },
     el('div', { className: 'shop-settings-profile' },
       shopLogoUrl
         ? el('img', { className: 'shop-settings-logo', src: shopLogoUrl, alt: `${shop.name} logo` })
@@ -1115,14 +1123,28 @@ function dashboard() {
     ordersSection.classList.add('owner-inbox-orders');
     show(inboxHeader, inboxWelcome, printerCard, ordersSection);
   } else {
-    show(
+    show(el('div', { className: 'dashboard-layout' },
+      el('aside', { className: 'dashboard-sidebar' },
+        el('a', { className: 'dashboard-side-brand', href: 'index.html' },
+          el('img', { src: 'icon.svg', alt: '' }), 'PrintDesk'),
+        el('span', { className: 'dashboard-side-caption' }, 'SHOP WORKSPACE'),
+        el('nav', { className: 'dashboard-nav', 'aria-label': 'Shop dashboard' },
+          el('a', { href: '#overview' }, 'Overview'),
+          el('a', { href: '#printers' }, 'Printers'),
+          el('a', { href: '#shop-settings' }, 'Shop settings'),
+          el('a', { href: '#orders' }, 'Order queue'),
+          el('a', { href: '#qr-access' }, 'Customer links')),
+        el('div', { className: 'dashboard-side-account' },
+          el('span', {}, 'SHOP ACCOUNT'),
+          el('strong', {}, shop.name))),
+      el('div', { className: 'dashboard-content' },
       dashboardHero,
       metricGrid,
       printerCard,
       settingsCard,
-    ...(!desktopAgent ? [downloadCard] : []),
+      ...(!desktopAgent ? [downloadCard] : []),
       ordersSection,
-      el('section', { className: 'card qr-access' },
+      el('section', { className: 'card qr-access', id: 'qr-access' },
       el('div', { className: 'section-heading' },
         el('div', {}, el('span', { className: 'eyebrow' }, 'QUICK ACCESS'), el('h2', {}, 'Scan to open PrintDesk'))),
       el('div', { className: 'qr-grid' },
@@ -1174,9 +1196,8 @@ function dashboard() {
           el('p', { className: 'printer-help' }, 'Set PUBLIC_APP_URL in config.js to your deployed HTTPS site before creating QR codes.')
         ])
       ] : [])),
-    el('details', { className: 'card' }, el('summary', {}, 'Bot questions'), el('p', {}, 'One per line. For buttons: Question | choice, choice'), questions,
-      el('button', { onclick: async () => { shop.questions = toList(questions.value); must(await db.from('shops').update({ questions: shop.questions }).eq('id', shop.id)); alert('Saved'); } }, 'Save')),
-      list);
+      el('details', { className: 'card' }, el('summary', {}, 'Bot questions'), el('p', {}, 'One per line. For buttons: Question | choice, choice'), questions,
+        el('button', { onclick: async () => { shop.questions = toList(questions.value); must(await db.from('shops').update({ questions: shop.questions }).eq('id', shop.id)); alert('Saved'); } }, 'Save')))));
   }
   if (!ownerInboxMode && customerLink && ownerLink) {
     loadQRCode().then(QRCode => {

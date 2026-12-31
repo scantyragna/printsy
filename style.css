@@ -167,8 +167,105 @@ main.auth-page.auth-wide {
 }
 
 main.dashboard {
-  width: min(100%, 1120px);
-  padding: 38px 24px 64px;
+  width: min(100%, 1300px);
+  padding: 30px 24px 64px;
+}
+
+.dashboard-layout {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.dashboard-sidebar {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.dashboard-side-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: .98rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.dashboard-side-brand img {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+
+.dashboard-side-caption {
+  color: var(--muted);
+  font-size: .65rem;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
+
+.dashboard-nav {
+  display: grid;
+  gap: 5px;
+}
+
+.dashboard-nav a {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: #42505b;
+  font-size: .86rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color .16s ease, color .16s ease;
+}
+
+.dashboard-nav a:hover {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.dashboard-side-account {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8f9fd;
+}
+
+.dashboard-side-account span {
+  color: var(--muted);
+  font-size: .63rem;
+  font-weight: 750;
+  letter-spacing: .1em;
+}
+
+.dashboard-side-account strong {
+  color: var(--ink);
+  font-size: .86rem;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-content {
+  min-width: 0;
+}
+
+.dashboard-content .dashboard-hero {
+  border: 1px solid #dfe1f2;
+  border-radius: 16px;
+  background: linear-gradient(125deg, #f0f1ff 0%, #f7f8fc 56%, #eaf8f5 100%);
 }
 
 main.chat-page {
@@ -235,6 +332,7 @@ p {
   color: var(--accent);
   font-size: .84rem;
   font-weight: 700;
+  letter-spacing: .12em;
 }
 
 .auth-intro h1 {
@@ -260,8 +358,13 @@ p {
 
 .auth-benefits > div {
   display: flex;
+  min-height: 44px;
   align-items: center;
   gap: 13px;
+  padding: 9px 12px;
+  border: 1px solid rgba(217, 225, 229, .8);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .76);
   color: #34444f;
   font-size: .93rem;
   font-weight: 600;
@@ -1805,8 +1908,7 @@ details.card > :last-child {
   padding: clamp(26px, 4vw, 40px);
   overflow: hidden;
   border: 1px solid #d8e0e3;
-  border-left: 4px solid var(--brand);
-  border-radius: 3px 12px 12px 3px;
+  border-radius: 16px;
   background: #e9eff0;
   color: var(--ink);
   isolation: isolate;
@@ -2138,6 +2240,43 @@ details.card > :last-child {
   to { opacity: 1; transform: scale(1); }
 }
 
+@media (max-width: 1050px) {
+  .dashboard-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .dashboard-sidebar {
+    position: static;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 18px;
+    padding: 12px 16px;
+  }
+
+  .dashboard-side-caption,
+  .dashboard-side-account {
+    display: none;
+  }
+
+  .dashboard-nav {
+    display: flex;
+    min-width: 0;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .dashboard-nav a {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  }
+}
+
 @media (max-width: 820px) {
   .auth-layout {
     grid-template-columns: 1fr;
@@ -2204,6 +2343,39 @@ details.card > :last-child {
 
   main.dashboard {
     padding: 20px 14px 40px;
+  }
+
+  .dashboard-sidebar {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .dashboard-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
+  }
+
+  .dashboard-nav a {
+    min-height: 38px;
+    flex: 0 0 auto;
+    padding: 0 11px;
+    white-space: nowrap;
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .metric-card {
+    min-height: 104px;
+    padding: 15px 16px;
+  }
+
+  .metric-card strong {
+    font-size: 1.65rem;
   }
 
   main.auth-page.auth-wide {
