@@ -21,7 +21,7 @@ function loadQRCode() {
 }
 
 function login() {
-  $('main').className = 'auth-page auth-wide';
+  $('main').className = 'auth-page';
   let mode = 'login';
   const heading = el('h2', {}, '');
   const identifier = el('input', { type: 'text', placeholder: 'Email or username', autocomplete: 'username', required: true });
@@ -132,15 +132,7 @@ function login() {
     render();
   };
   render();
-  const intro = el('section', { className: 'auth-intro' },
-    el('span', { className: 'auth-intro-label' }, 'Print shop workspace'),
-    el('h1', {}, 'Every job, from file to finished print.'),
-    el('p', {}, 'Collect customer files, choose a printer, and keep each order moving from one clear workspace.'),
-    el('div', { className: 'auth-benefits' },
-      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'One queue for every customer order')),
-      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Choose a printer before approval')),
-      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Clear pickup updates for customers'))));
-  show(el('div', { className: 'auth-layout' }, intro, form));
+  show(form);
 }
 function createShop() {
   $('main').className = 'auth-page';

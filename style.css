@@ -1250,6 +1250,70 @@ details.card > :last-child {
   text-align: center;
 }
 
+.customer-shop-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 17px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+
+.shop-avatar {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  place-items: center;
+  border-radius: 50%;
+  background: #25c3a8;
+  color: #fff;
+  font-size: .95rem;
+  font-weight: 750;
+}
+
+.customer-shop-heading > div {
+  min-width: 0;
+}
+
+.customer-shop-heading h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customer-shop-heading p {
+  margin: 4px 0 0;
+  color: #e1e5ff;
+  font-size: .85rem;
+}
+
+.shop-online {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  color: #e7f8ef;
+  font-size: .78rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.shop-online .online-dot {
+  display: block;
+  width: 7px;
+  height: 7px;
+  flex-basis: 7px;
+  margin: 0;
+  border-radius: 50%;
+  background: #25c3a8;
+  box-shadow: 0 0 0 4px rgba(37, 195, 168, .18);
+}
+
 .chat-progress {
   position: sticky;
   z-index: 3;
@@ -2145,6 +2209,26 @@ details.card > :last-child {
   main.auth-page.auth-wide {
     width: min(100% - 24px, 480px);
     padding-top: 20px;
+  }
+
+  .customer-shop-heading {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .shop-avatar {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+  }
+
+  .customer-shop-heading h1 {
+    font-size: 1rem;
+  }
+
+  .shop-online {
+    gap: 5px;
+    font-size: .7rem;
   }
 
   .auth-intro {

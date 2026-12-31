@@ -48,7 +48,12 @@ function startProgress(total) {
   progressBar.setAttribute('aria-valuemin', '0');
   progressBar.setAttribute('aria-valuemax', String(total));
   progressBar.setAttribute('aria-valuenow', '0');
+  const initials = shop.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
   $('main').replaceChildren(
+    el('section', { className: 'customer-shop-heading' },
+      el('span', { className: 'shop-avatar', 'aria-hidden': 'true' }, initials),
+      el('div', {}, el('h1', {}, shop.name), el('p', {}, 'Send a document to print')),
+      el('span', { className: 'shop-online' }, el('span', { className: 'online-dot' }), 'Order online')),
     el('section', { className: 'chat-progress' },
       el('div', { className: 'chat-progress-heading' },
         el('span', { className: 'eyebrow' }, 'YOUR PRINT ORDER'),
