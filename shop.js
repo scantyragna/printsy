@@ -21,7 +21,7 @@ function loadQRCode() {
 }
 
 function login() {
-  $('main').className = 'auth-page auth-wide';
+  $('main').className = 'auth-page';
   let mode = 'login';
   const heading = el('h2', {}, '');
   const identifier = el('input', { type: 'text', placeholder: 'Email or username', autocomplete: 'username', required: true });
@@ -46,13 +46,12 @@ function login() {
   const toggle = el('button', { type: 'button', className: 'alt' }, '');
   const form = el('form', { className: 'card auth-card' },
     heading,
-    el('p', { className: 'auth-form-copy' }, 'Sign in to review orders, manage printers, and keep customers updated.'),
     el('div', { className: 'auth-fields' }, identifierField, emailField, usernameField, passwordField),
     submit, toggle, note);
 
   const render = () => {
     const signingUp = mode === 'signup';
-    heading.textContent = signingUp ? 'Create your owner account' : 'Welcome back';
+    heading.textContent = signingUp ? 'Create shop owner account' : 'Shop owner';
     identifier.hidden = signingUp;
     identifierField.hidden = signingUp;
     identifier.required = !signingUp;
@@ -132,15 +131,7 @@ function login() {
     render();
   };
   render();
-  const intro = el('section', { className: 'auth-intro' },
-    el('span', { className: 'auth-intro-label' }, 'PRINTDESK FOR SHOPS'),
-    el('h1', {}, 'Your shop. Every job, under control.'),
-    el('p', {}, 'Receive customer files, configure each print, and keep orders moving from approval to pickup.'),
-    el('div', { className: 'auth-benefits' },
-      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Review documents and print settings before approval')),
-      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Route approved jobs to a local printer')),
-      el('div', {}, el('span', { className: 'benefit-index', 'aria-hidden': 'true' }, '✓'), el('span', {}, 'Share a live order link and QR code with customers'))));
-  show(el('div', { className: 'auth-layout' }, intro, form));
+  show(form);
 }
 function createShop() {
   $('main').className = 'auth-page';
